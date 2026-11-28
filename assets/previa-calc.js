@@ -268,8 +268,36 @@
     return R;
   }
 
+  /* Cuadro de determinación (lo usan la pantalla, el PDF y el Excel): [texto, importe, estilo] */
+  function cuadro(c, R, P) {
+    const p = c.perfil || {}, pr = R.porRubro, rows = [], neg = v => -(v || 0);
+    if (R.hayTercera) {
+      rows.push(["Tercera categoría", null, "sub"]);
+      rows.push(["Ingresos", R.ventas]);
+      if (R.exist.tot.EI || R.exist.tot.EF) { rows.push(["(+) Existencia final", R.exist.tot.EF]); rows.push(["(−) Existencia inicial", neg(R.exist.tot.EI)]); }
+      rows.push(["(−) " + P.rubros.costo, neg(pr.costo)]);
+      ["comerc", "admin", "financ"].forEach(k => { if (pr[k]) rows.push(["(−) " + P.rubros[k], neg(pr[k])]); });
+      if (R.gastosDic) rows.push(["(−) Gastos de diciembre", neg(R.gastosDic)]);
+      if (R.otrosGastos) rows.push(["(−) Otros gastos no registrados", neg(R.otrosGastos)]);
+      if (R.arr.ajuste) rows.push(["(±) Ajuste de arrendamientos (devengado)", -R.arr.ajuste]);
+      if (R.bu.amortTotal) rows.push(["(−) Amortizaciones", neg(R.bu.amortTotal)]);
+      if (R.bu.resultadoVentas) rows.push(["(±) Resultado venta de bienes de uso", R.bu.resultadoVentas]);
+      if (R.axi.aplica) rows.push(["(±) Ajuste por inflación", R.axi.total]);
+      rows.push(["Resultado de tercera categoría", R.tercera, "sub"]);
+    }
+    if (p.alquileres) rows.push(["Primera categoría (neta)", R.primera]);
+    if (p.cuarta) rows.push(["Cuarta categoría (neta de aportes)", R.cuarta]);
+    rows.push(["Ganancia neta", R.gananciaNeta, "tot"]);
+    if (R.quebrantos) rows.push(["(−) Quebrantos anteriores", neg(R.quebrantos)]);
+    rows.push(["(−) Deducciones generales", neg(R.dedGenTotal)]);
+    rows.push(["(−) Deducciones personales", neg(R.dedPersTotal)]);
+    rows.push(["Ganancia sujeta a impuesto", R.gsi, "tot"]);
+    rows.push(["Impuesto determinado", R.impuesto, "tot"]);
+    return rows;
+  }
+
   function fmtN(v, d) { return Number(v || 0).toLocaleString("es-AR", { minimumFractionDigits: d == null ? 2 : d, maximumFractionDigits: d == null ? 2 : d }); }
 
-  root.PREVIA = { calcular, escala, serieIPC, r2 };
+  root.PREVIA = { calcular, cuadro, escala, serieIPC, r2 };
   if (typeof module !== "undefined") module.exports = root.PREVIA;
 })(typeof window !== "undefined" ? window : globalThis);

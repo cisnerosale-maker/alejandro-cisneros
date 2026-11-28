@@ -6,7 +6,7 @@
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const fmt = (v, d) => (v == null || v === "" || isNaN(v)) ? "" : Number(v).toLocaleString("es-AR", { minimumFractionDigits: d == null ? 2 : d, maximumFractionDigits: d == null ? 2 : d });
+  const fmt = (v, d) => (v == null || v === "" || isNaN(v)) ? "" : (Number(v) || 0).toLocaleString("es-AR", { minimumFractionDigits: d == null ? 2 : d, maximumFractionDigits: d == null ? 2 : d });
   const fmtP = (v, d) => v == null || !isFinite(v) ? "—" : fmt(v * 100, d == null ? 2 : d) + " %";
   const dmy = s => s ? s.split("-").reverse().join("/") : "";
   const mesTxt = k => { if (!k) return ""; const [y, m] = k.split("-"); return ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][+m - 1] + "-" + y.slice(2); };
@@ -421,32 +421,9 @@
     pintarLiquidacion(); pintarResumen();
   }
   function pintarLiquidacion() {
-    const p = C.perfil || {}, pr = R.porRubro;
-    const rows = [];
-    if (R.hayTercera) {
-      rows.push(["<b>Tercera categoría</b>", "", "sub"]);
-      rows.push(["Ingresos", fmt(R.ventas)]);
-      if (R.exist.tot.EI || R.exist.tot.EF) { rows.push(["(+) Existencia final", fmt(R.exist.tot.EF)]); rows.push(["(−) Existencia inicial", neg(R.exist.tot.EI)]); }
-      rows.push(["(−) " + P0.rubros.costo, neg(pr.costo)]);
-      if (pr.comerc) rows.push(["(−) " + P0.rubros.comerc, neg(pr.comerc)]);
-      if (pr.admin) rows.push(["(−) " + P0.rubros.admin, neg(pr.admin)]);
-      if (pr.financ) rows.push(["(−) " + P0.rubros.financ, neg(pr.financ)]);
-      if (R.gastosDic) rows.push(["(−) Gastos de diciembre", neg(R.gastosDic)]);
-      if (R.otrosGastos) rows.push(["(−) Otros gastos no registrados", neg(R.otrosGastos)]);
-      if (R.arr.ajuste) rows.push(["(±) Ajuste de arrendamientos (devengado)", fmt(-R.arr.ajuste)]);
-      if (R.bu.amortTotal) rows.push(["(−) Amortizaciones", neg(R.bu.amortTotal)]);
-      if (R.bu.resultadoVentas) rows.push(["(±) Resultado venta de bienes de uso", fmt(R.bu.resultadoVentas)]);
-      if (R.axi.aplica) rows.push(["(±) Ajuste por inflación", fmt(R.axi.total)]);
-      rows.push(["Resultado de tercera categoría", fmt(R.tercera), "sub"]);
-    }
-    if (p.alquileres) rows.push(["Primera categoría (neta)", fmt(R.primera)]);
-    if (p.cuarta) rows.push(["Cuarta categoría (neta de aportes)", fmt(R.cuarta)]);
-    rows.push(["Ganancia neta", fmt(R.gananciaNeta), "tot"]);
-    if (R.quebrantos) rows.push(["(−) Quebrantos anteriores", neg(R.quebrantos)]);
-    rows.push(["(−) Deducciones generales", neg(R.dedGenTotal)]);
-    rows.push(["(−) Deducciones personales", neg(R.dedPersTotal)]);
-    rows.push(["Ganancia sujeta a impuesto", fmt(R.gsi), "tot"]);
-    rows.push(["Impuesto determinado" + (R.tramo ? ` <span class="muted">(fijo $ ${fmt(R.tramo[2])} + ${R.tramo[3]} % s/ excedente de $ ${fmt(R.tramo[4])})</span>` : ""), fmt(R.impuesto), "tot"]);
+    const rows = PREVIA.cuadro(C, R, P0).map(([t, v, k]) => [k ? "<b>" + esc(t) + "</b>" : esc(t), v == null ? "" : fmt(v), k]);
+    const it = rows.pop();
+    rows.push([it[0] + (R.tramo ? ` <span class="muted">(fijo $ ${fmt(R.tramo[2])} + ${R.tramo[3]} % s/ excedente de $ ${fmt(R.tramo[4])})</span>` : ""), it[1], it[2]]);
     rows.push(["Alícuota marginal", R.alicMarginal + " %"]);
     rows.push(["Alícuota efectiva (impuesto / ganancia sujeta)", fmtP(R.alicEfectiva)]);
     rows.push(["Impuesto / ganancia neta", fmtP(R.alicSobreGN)]);
