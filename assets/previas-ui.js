@@ -556,7 +556,7 @@
     const precios = {}; let fecha = "";
     g.forEach(([k]) => { const r = items[k] && items[k].rosario; if (r && r.ars_tn) { precios[k] = r.ars_tn; if (!fecha || r.fecha > fecha) fecha = r.fecha; } });
     if (Object.keys(precios).length) HOY = { precios, fecha };
-    box.innerHTML = `<h3>Pizarra Rosario</h3>` + (HOY ? `<table>${g.map(([k, n]) => { const r = items[k] && items[k].rosario; return `<tr><td>${n}</td><td>${r && r.ars_tn ? "$ " + fmt(r.ars_tn, 0) + "/tn" : "—"}</td></tr>`; }).join("")}</table><p class="nota">Último cierre: ${dmy(fecha)} · <a href="https://www.cac.bcr.com.ar/es/precios-de-pizarra" target="_blank" rel="noopener">Bolsa de Comercio de Rosario ↗</a></p>` : `<p class="nota">No se pudo leer el Tablero de Mercados.</p>`);
+    box.innerHTML = `<h3>Pizarra Rosario</h3>` + (HOY ? `<table>${g.map(([k, n]) => { const r = items[k] && items[k].rosario; return `<tr><td>${n}${r && r.estimado ? " <span class='muted'>(E)</span>" : ""}</td><td>${r && r.ars_tn ? "$ " + fmt(r.ars_tn, 0) + "/tn" : "—"}</td></tr>`; }).join("")}</table><p class="nota">Último cierre: ${dmy(fecha)}${g.some(([k]) => items[k] && items[k].rosario && items[k].rosario.estimado) ? " · (E) sin cotización, precio estimado de la Cámara" : ""} · <a href="https://www.cac.bcr.com.ar/es/precios-de-pizarra" target="_blank" rel="noopener">Bolsa de Comercio de Rosario ↗</a></p>` : `<p class="nota">No se pudo leer el Tablero de Mercados.</p>`);
     if (C) recalc();
   }
 
