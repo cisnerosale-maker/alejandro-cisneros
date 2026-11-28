@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Previas de Ganancias · Alejandro O. Cisneros</title>
+<link rel="icon" href="assets/logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="assets/estudio.css">
+<link rel="stylesheet" href="assets/previas.css">
+</head>
+<body>
+
+<!-- Bloqueo: los datos están cifrados con la contraseña de Alejandro -->
+<div class="lock" id="lock">
+  <div class="card">
+    <img src="assets/logo.jpg" alt="Estudio Cisneros" width="153" height="54">
+    <h2 id="lkTit">Ingresá tu contraseña</h2>
+    <p class="nota" id="lkTxt">Los datos de los clientes están cifrados en este equipo.</p>
+    <form id="lkForm" autocomplete="off">
+      <div class="field"><label for="lkPass">Contraseña</label><input type="password" id="lkPass" autocomplete="current-password"></div>
+      <div class="field" id="lkRepWrap" hidden><label for="lkRep">Repetila</label><input type="password" id="lkRep" autocomplete="new-password"></div>
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="lkRec"> <span>Recordar en este equipo (no pedirla otra vez)</span></label>
+      <div class="err" id="lkErr" role="alert"></div>
+      <div class="btns"><button type="submit" id="lkBtn">Abrir</button></div>
+    </form>
+    <div class="links" id="lkLinks">
+      <button type="button" class="sec" id="lkGh">Traer copia de GitHub</button>
+      <button type="button" class="sec" id="lkImp">Importar respaldo</button>
+      <button type="button" class="sec" id="lkNueva" hidden>Crear contraseña nueva</button>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <img src="assets/logo.jpg" alt="Estudio Cisneros" width="175" height="62">
+      <div><div class="quien">Alejandro O. Cisneros</div><div class="sub">Contador Público · Herramientas del estudio</div></div>
+    </div>
+    <nav class="tabs" aria-label="Secciones">
+      <a href="index.html" aria-current="page">Previas de Ganancias</a>
+    </nav>
+  </header>
+
+  <div class="barra">
+    <label for="selCli" class="muted" style="font-size:13px">Cliente</label>
+    <select id="selCli"></select>
+    <button type="button" id="btnNuevoCli">+ Nuevo cliente</button>
+    <span class="estado" id="estado">Sin cambios</span>
+    <span class="esp"></span>
+    <button type="button" class="sec" id="btnXls">Excel</button>
+    <button type="button" class="sec" id="btnPdf">PDF</button>
+    <div class="menu">
+      <button type="button" class="sec" id="btnMenu" aria-haspopup="true" aria-expanded="false">Datos ▾</button>
+      <div id="menu" hidden>
+        <button type="button" data-a="ghSubir">Subir a GitHub</button>
+        <button type="button" data-a="ghTraer">Traer de GitHub</button>
+        <hr>
+        <button type="button" data-a="expRespaldo">Exportar respaldo cifrado</button>
+        <button type="button" data-a="impRespaldo">Importar respaldo</button>
+        <hr>
+        <button type="button" data-a="duplicar">Duplicar este cliente (para otro período)</button>
+        <button type="button" data-a="borrar">Eliminar este cliente</button>
+        <hr>
+        <button type="button" data-a="token">Token de GitHub…</button>
+        <button type="button" data-a="pass">Cambiar contraseña…</button>
+        <button type="button" data-a="cerrar">Bloquear</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="lay">
+    <div class="main">
+      <div class="subtabs" role="tablist" id="tabs">
+        <button type="button" role="tab" data-tab="cli" aria-selected="true">Cliente</button>
+        <button type="button" role="tab" data-tab="ing">Ingresos y gastos</button>
+        <button type="button" role="tab" data-tab="exi">Existencias</button>
+        <button type="button" role="tab" data-tab="arr">Arrendamientos</button>
+        <button type="button" role="tab" data-tab="bu">Bienes de uso</button>
+        <button type="button" role="tab" data-tab="axi">Ajuste por inflación</button>
+        <button type="button" role="tab" data-tab="otr">Otras rentas</button>
+        <button type="button" role="tab" data-tab="ded">Deducciones</button>
+        <button type="button" role="tab" data-tab="liq">Liquidación</button>
+      </div>
+
+      <!-- ===================== CLIENTE ===================== -->
+      <section data-panel="cli" class="main">
+        <div class="panel">
+          <h2>Datos del cliente</h2>
+          <div class="fields cols3">
+            <div class="field"><label for="cNom">Apellido y nombre</label><input type="text" id="cNom" data-f="nombre"></div>
+            <div class="field"><label for="cCuit">CUIT</label><input type="text" id="cCuit" data-f="cuit" inputmode="numeric" placeholder="20-00000000-0"></div>
+            <div class="field"><label for="cPer">Período fiscal</label><input type="text" id="cPer" data-f="periodo" data-t="int" inputmode="numeric"></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>¿De dónde vienen sus ingresos?</h2>
+          <label class="check"><input type="checkbox" data-f="perfil.explotacion"> <span><b>Explotación propia (3ra categoría)</b></span></label>
+          <div id="perfExpl" class="main" style="padding-left:26px;gap:10px">
+            <div class="seg">
+              <label><input type="radio" name="tipoExpl" value="agro" data-f="perfil.tipo"> Agropecuaria</label>
+              <label><input type="radio" name="tipoExpl" value="comercial" data-f="perfil.tipo"> Comercial</label>
+              <label><input type="radio" name="tipoExpl" value="servicios" data-f="perfil.tipo"> Servicios</label>
+            </div>
+            <div class="chk-row" id="perfAgro">
+              <label class="check"><input type="checkbox" data-f="perfil.agricola"> <span>Agrícola</span></label>
+              <label class="check"><input type="checkbox" data-f="perfil.ganadera"> <span>Ganadera</span></label>
+            </div>
+            <label class="check"><input type="checkbox" data-f="perfil.trabajaPersonalmente"> <span>Trabaja personalmente en la explotación (deducción especial, art. 30 c ap. 1)</span></label>
+          </div>
+          <label class="check"><input type="checkbox" data-f="perfil.alquileres"> <span><b>Alquileres o arrendamientos cobrados (1ra categoría)</b></span></label>
+          <label class="check"><input type="checkbox" data-f="perfil.cuarta"> <span><b>Sueldos o jubilaciones (4ta categoría)</b></span></label>
+        </div>
+        <div class="panel">
+          <h2>Notas</h2>
+          <textarea data-f="notas" rows="4" placeholder="Pendientes, datos a pedir al cliente, aclaraciones…"></textarea>
+        </div>
+      </section>
+
+      <!-- ===================== INGRESOS Y GASTOS ===================== -->
+      <section data-panel="ing" class="main" hidden>
+        <div class="panel">
+          <h2>Resumen de Compras y Ventas de Holistor</h2>
+          <div class="drop" id="dropHol">
+            <b>Arrastrá acá el “Resumen de Compras y Ventas – Importes netos” (.xls)</b>
+            <span class="nota">o</span>
+            <label class="add" style="cursor:pointer">Elegir archivo<input type="file" id="fileHol" accept=".xls,.xlsx" hidden></label>
+          </div>
+          <p class="nota" id="holInfo"></p>
+          <p class="nota">Si un renglón está mal, corregí el importe en “A tomar”. <b>Anualizar</b> multiplica el gasto por 12 / meses del archivo. Las compras y ventas de bienes de uso no se toman acá: van a la pestaña Bienes de uso.</p>
+        </div>
+        <div class="panel">
+          <h2>Ingresos</h2>
+          <div class="tbl-wrap" id="tIng"></div>
+        </div>
+        <div class="panel">
+          <h2>Compras y gastos</h2>
+          <div class="tbl-wrap" id="tEgr"></div>
+        </div>
+        <div class="panel">
+          <h2>Gastos de diciembre</h2>
+          <p class="nota">Gastos que todavía no están en Holistor (no hace falta si anualizaste esos rubros).</p>
+          <div class="tbl-wrap" id="tDic"></div>
+        </div>
+        <div class="panel">
+          <h2>Otros gastos no registrados</h2>
+          <p class="nota">Ingresos Brutos, inmobiliario, gastos bancarios no tomados, gastos de administración no tomados, etc.</p>
+          <div class="tbl-wrap" id="tOtG"></div>
+        </div>
+        <div class="panel">
+          <h2>Otros ingresos de la explotación</h2>
+          <p class="nota">Ventas que no están en Holistor (por ejemplo, ventas estimadas de noviembre y diciembre).</p>
+          <div class="tbl-wrap" id="tOtI"></div>
+        </div>
+      </section>
+
+      <!-- ===================== EXISTENCIAS ===================== -->
+      <section data-panel="exi" class="main" hidden>
+        <div class="panel" id="pxPrecios">
+          <h2>Precios para valuar</h2>
+          <p class="nota">Pizarra de Rosario ($/tn) a la fecha de corte y porcentaje para llegar al neto en chacra. Se cargan con la planilla del estudio y los podés cambiar para este cliente.</p>
+          <div class="tbl-wrap" id="tPiz"></div>
+          <div class="btns"><button type="button" class="sec" id="btnPizHoy">Usar pizarra del último cierre</button><button type="button" class="sec" id="btnPizPlan">Volver a la planilla del estudio</button></div>
+        </div>
+        <div class="panel" id="pxGranos">
+          <h2>Granos</h2>
+          <h3 class="sub">Existencia inicial (de la DDJJ anterior)</h3>
+          <div class="tbl-wrap" id="tGrEI"></div>
+          <h3 class="sub">Existencia final</h3>
+          <div class="tbl-wrap" id="tGrEF"></div>
+        </div>
+        <div class="panel" id="pxSem">
+          <h2>Sementeras</h2>
+          <p class="nota">Valor por hectárea = pizarra de soja ($/tn) × relación del cultivo.</p>
+          <h3 class="sub">Existencia inicial</h3>
+          <div class="tbl-wrap" id="tSeEI"></div>
+          <h3 class="sub">Existencia final</h3>
+          <div class="tbl-wrap" id="tSeEF"></div>
+        </div>
+        <div class="panel" id="pxHac">
+          <h2>Hacienda</h2>
+          <div class="fields cols3">
+            <div class="field"><label for="hVB">Valor por cabeza de vaca (base)</label><input type="text" id="hVB" class="amount" data-f="exist.hacienda.valorBase" data-t="num" inputmode="decimal"><small id="hVBnota"></small></div>
+          </div>
+          <p class="nota">Las demás categorías se valúan con los índices de la Ley 23.079 sobre el valor de la vaca. Podés cambiar el índice o poner el valor por cabeza.</p>
+          <h3 class="sub">Existencia inicial</h3>
+          <div class="tbl-wrap" id="tHaEI"></div>
+          <h3 class="sub">Existencia final</h3>
+          <div class="tbl-wrap" id="tHaEF"></div>
+        </div>
+        <div class="panel" id="pxMer">
+          <h2>Mercaderías</h2>
+          <div class="fields cols3">
+            <div class="field"><label for="mEI">Existencia inicial</label><input type="text" id="mEI" class="amount" data-f="exist.mercaderias.ei" data-t="num" inputmode="decimal"></div>
+            <div class="field"><label for="mEF">Existencia final</label><input type="text" id="mEF" class="amount" data-f="exist.mercaderias.ef" data-t="num" inputmode="decimal"></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Resumen de existencias</h2>
+          <div class="tbl-wrap" id="exRes"></div>
+        </div>
+      </section>
+
+      <!-- ===================== ARRENDAMIENTOS ===================== -->
+      <section data-panel="arr" class="main" hidden>
+        <div class="panel">
+          <h2>Arrendamientos pagados</h2>
+          <p class="nota">Por arrendador, en quintales de soja a pizarra llena. Lo facturado en el ejercicio sale de Holistor (ARR); acá se corrige para llegar al gasto devengado.</p>
+          <div class="fields cols3">
+            <div class="field"><label for="aPre">Precio soja al último cierre ($/tn)</label><input type="text" id="aPre" class="amount" data-f="arr.precio" data-t="num" inputmode="decimal"><small id="aPreNota"></small></div>
+          </div>
+          <div class="tbl-wrap" id="tArr"></div>
+          <div class="tbl-wrap" id="arrRes"></div>
+        </div>
+      </section>
+
+      <!-- ===================== BIENES DE USO ===================== -->
+      <section data-panel="bu" class="main" hidden>
+        <div class="panel">
+          <h2>Amortizaciones de bienes anteriores</h2>
+          <p class="nota" id="buCoef"></p>
+          <div class="tbl-wrap" id="tBuAnt"></div>
+        </div>
+        <div class="panel">
+          <h2>Altas del ejercicio</h2>
+          <p class="nota">Se amortiza el año completo, actualizado desde el mes de compra.</p>
+          <p class="nota" id="buCbu"></p>
+          <div class="tbl-wrap" id="tBuAlt"></div>
+        </div>
+        <div class="panel">
+          <h2>Ventas de bienes de uso</h2>
+          <p class="nota">Valor residual impositivo al cierre anterior; se actualiza al mes de venta. Con opción de reemplazo el resultado no se computa en el año.</p>
+          <p class="nota" id="buVbu"></p>
+          <div class="tbl-wrap" id="tBuVen"></div>
+        </div>
+      </section>
+
+      <!-- ===================== AJUSTE POR INFLACIÓN ===================== -->
+      <section data-panel="axi" class="main" hidden>
+        <div class="panel">
+          <h2>Ajuste por inflación impositivo</h2>
+          <label class="check"><input type="checkbox" data-f="axi.aplicar"> <span><b>Aplicar el ajuste por inflación</b></span></label>
+          <h3 class="sub">Estático (al inicio del ejercicio)</h3>
+          <div class="fields cols3">
+            <div class="field"><label>Activo total</label><input type="text" class="amount" data-f="axi.activo" data-t="num" inputmode="decimal"></div>
+            <div class="field"><label>Activo no computable</label><input type="text" class="amount" data-f="axi.activoNC" data-t="num" inputmode="decimal"><small>Bienes de uso, inmuebles, inversiones no monetarias…</small></div>
+            <div class="field"><label>Pasivo total</label><input type="text" class="amount" data-f="axi.pasivo" data-t="num" inputmode="decimal"></div>
+            <div class="field"><label>Pasivo no computable</label><input type="text" class="amount" data-f="axi.pasivoNC" data-t="num" inputmode="decimal"></div>
+          </div>
+          <h3 class="sub">Dinámico</h3>
+          <div class="fields cols3">
+            <div class="field"><label>Consumo / retiros estimados del año</label><input type="text" class="amount" data-f="axi.retiros" data-t="num" inputmode="decimal"><small>Se actualizan desde la mitad de cada mes (promedio).</small></div>
+          </div>
+          <p class="nota">Las compras de bienes de uso se toman de la pestaña Bienes de uso → Altas, desde su mes.</p>
+          <div class="tbl-wrap" id="axiRes"></div>
+        </div>
+      </section>
+
+      <!-- ===================== OTRAS RENTAS ===================== -->
+      <section data-panel="otr" class="main" hidden>
+        <div class="panel" id="p1ra">
+          <h2>Primera categoría — alquileres y arrendamientos cobrados</h2>
+          <div class="tbl-wrap" id="t1ra"></div>
+        </div>
+        <div class="panel" id="p4ta">
+          <h2>Cuarta categoría — sueldos y jubilaciones</h2>
+          <p class="nota">Importes anuales brutos (con aguinaldo). Aportes: jubilación, obra social y sindicato que retienen.</p>
+          <div class="tbl-wrap" id="t4ta"></div>
+        </div>
+        <p class="nota" id="otrVacio" hidden>Marcá en la pestaña Cliente si tiene alquileres, sueldos o jubilaciones.</p>
+      </section>
+
+      <!-- ===================== DEDUCCIONES ===================== -->
+      <section data-panel="ded" class="main" hidden>
+        <div class="panel">
+          <h2>Deducciones generales</h2>
+          <p class="nota">Cargá lo pagado en el año; al lado ves lo que se puede computar con los topes 2026.</p>
+          <div class="tbl-wrap" id="tDedG"></div>
+        </div>
+        <div class="panel">
+          <h2>Deducciones personales</h2>
+          <div class="fields cols3">
+            <div class="field"><span class="lbl">Cónyuge / unión convivencial</span><label class="check"><input type="checkbox" data-f="pers.conyuge"> <span>Sí, a cargo</span></label></div>
+            <div class="field"><label>Meses de cónyuge a cargo</label><input type="text" data-f="pers.mesesConyuge" data-t="int" inputmode="numeric" placeholder="12"></div>
+            <div class="field"><label>Hijos a cargo</label><input type="text" data-f="pers.hijos" data-t="int" inputmode="numeric" placeholder="0"></div>
+            <div class="field"><label>Hijos incapacitados</label><input type="text" data-f="pers.hijosInc" data-t="int" inputmode="numeric" placeholder="0"></div>
+            <div class="field"><label>Porcentaje por hijo</label><select data-f="pers.pctHijos" data-t="int"><option value="100">100 %</option><option value="50">50 % (lo comparte con el otro progenitor)</option></select></div>
+            <div class="field" id="fJub"><label>Deducción específica de jubilados</label><input type="text" class="amount" data-f="pers.jubEspecifica" data-t="num" inputmode="decimal"><small>8 veces la suma de los haberes mínimos del año. Reemplaza a la GNI.</small></div>
+          </div>
+          <div class="tbl-wrap" id="dedPRes"></div>
+        </div>
+        <div class="panel">
+          <h2>Quebrantos de años anteriores</h2>
+          <div class="fields cols3">
+            <div class="field"><label>Quebranto acumulado a computar</label><input type="text" class="amount" data-f="quebrantos" data-t="num" inputmode="decimal"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== LIQUIDACIÓN ===================== -->
+      <section data-panel="liq" class="main" hidden>
+        <div class="panel">
+          <h2>Determinación del impuesto</h2>
+          <div class="tbl-wrap" id="liqDet"></div>
+        </div>
+        <div class="panel">
+          <h2>Pagos a cuenta</h2>
+          <div class="fields cols3">
+            <div class="field"><label>Anticipos ingresados</label><input type="text" class="amount" data-f="pagos.anticipos" data-t="num" inputmode="decimal"></div>
+            <div class="field"><label>Retenciones</label><input type="text" class="amount" data-f="pagos.retenciones" data-t="num" inputmode="decimal"></div>
+            <div class="field"><label>Percepciones</label><input type="text" class="amount" data-f="pagos.percepciones" data-t="num" inputmode="decimal"></div>
+            <div class="field"><label>Pago a cuenta impuesto combustibles</label><input type="text" class="amount" data-f="pagos.combustibles" data-t="num" inputmode="decimal"></div>
+            <div class="field"><label>Impuesto a los débitos y créditos</label><input type="text" class="amount" data-f="pagos.idcb" data-t="num" inputmode="decimal"></div>
+            <div class="field"><label>Otros pagos a cuenta</label><input type="text" class="amount" data-f="pagos.otros" data-t="num" inputmode="decimal"></div>
+          </div>
+          <div class="tbl-wrap" id="liqSaldo"></div>
+        </div>
+        <div class="panel">
+          <h2>Anticipos del período siguiente</h2>
+          <label class="check"><input type="checkbox" data-f="anticiposIPC"> <span>Actualizar la base por IPC (variación de julio a diciembre)</span></label>
+          <div class="tbl-wrap" id="liqAnt"></div>
+        </div>
+        <div class="panel">
+          <h2>Comparativo con el año anterior</h2>
+          <p class="nota">Datos del año anterior: cargalos de la DDJJ presentada.</p>
+          <div class="fields cols3">
+            <div class="field"><label>Ingresos</label><input type="text" class="amount" data-f="comp.ingresos" data-t="num" inputmode="decimal"></div>
+            <div class="field"><label>Utilidad antes de deducciones</label><input type="text" class="amount" data-f="comp.utilidad" data-t="num" inputmode="decimal"></div>
+            <div class="field"><label>Ganancia sujeta a impuesto</label><input type="text" class="amount" data-f="comp.gsi" data-t="num" inputmode="decimal"></div>
+            <div class="field"><label>Impuesto determinado</label><input type="text" class="amount" data-f="comp.impuesto" data-t="num" inputmode="decimal"></div>
+          </div>
+          <div class="tbl-wrap" id="liqComp"></div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="stickyside">
+      <div class="res" id="res"></div>
+      <div class="res piz" id="piz"><h3>Pizarra Rosario</h3><p class="nota">Cargando…</p></div>
+    </aside>
+  </div>
+
+  <footer class="foot">
+    <div><b>Estudio Cisneros</b><br>Tucumán 488 · Marcos Juárez · Córdoba · Argentina</div>
+    <div>Teléfono <a href="tel:+543472455112">03472-455112</a> · Celular <a href="https://wa.me/543472433275" target="_blank" rel="noopener">3472433275</a><br><a href="mailto:estudio@estcisneros.com.ar">estudio@estcisneros.com.ar</a></div>
+  </footer>
+</div>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"><h2 id="dlgTit"></h2><div id="dlgBody"></div><div class="btns"><button type="button" class="sec" id="dlgNo">Cancelar</button><button type="submit" id="dlgSi">Aceptar</button></div></form></dialog>
+<input type="file" id="fileResp" accept=".json,application/json" hidden>
+
+<script src="assets/parametros.js"></script>
+<script src="assets/previa-calc.js"></script>
+<script src="assets/previa-holistor.js"></script>
+<script src="assets/boveda.js"></script>
+<script src="assets/previas-ui.js"></script>
+</body>
+</html>
