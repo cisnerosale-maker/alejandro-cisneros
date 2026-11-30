@@ -63,8 +63,8 @@
     }
     if (R.hayTercera && (R.exist.tot.EI || R.exist.tot.EF)) {
       const E = c.exist || {}, X = R.exist, f = [];
-      (E.granos && E.granos.ei || []).forEach(x => f.push({ c: ["Inicial", "Granos: " + nomGrano(P, x.grano), fmt(x.qq, 0) + " qq", "", "", n(x.imp)] }));
-      (E.granos && E.granos.ef || []).forEach((x, i) => f.push({ c: ["Final", "Granos: " + nomGrano(P, x.grano), fmt(x.qq, 0) + " qq", x.imp != null ? "importe único" : "$ " + fmt(X.granos.ef[i].pqq) + "/qq", fmt(x.toma == null ? 100 : x.toma, 0) + " %", X.granos.ef[i].imp] }));
+      (E.granos && E.granos.ei || []).forEach(x => f.push({ c: ["Inicial", "Granos: " + nomGrano(P, x.grano), fmt(x.qq, 2) + " qq", "", "", n(x.imp)] }));
+      (E.granos && E.granos.ef || []).forEach((x, i) => f.push({ c: ["Final", "Granos: " + nomGrano(P, x.grano), fmt(x.qq, 2) + " qq", x.imp != null ? "importe único" : "$ " + fmt(X.granos.ef[i].pqq) + "/qq", fmt(x.toma == null ? 100 : x.toma, 0) + " %", X.granos.ef[i].imp] }));
       (E.sementeras && E.sementeras.ei || []).forEach(x => f.push({ c: ["Inicial", "Sementera: " + nomSem(P, x.cultivo), fmt(x.ha) + " ha", "", "", n(x.imp)] }));
       (E.sementeras && E.sementeras.ef || []).forEach((x, i) => f.push({ c: ["Final", "Sementera: " + nomSem(P, x.cultivo), fmt(x.ha) + " ha", x.imp != null ? "importe único" : "$ " + fmt(X.sementeras.ef[i].pha) + "/ha", fmt(x.toma == null ? 100 : x.toma, 0) + " %", X.sementeras.ef[i].imp] }));
       (E.hacienda && E.hacienda.ei || []).forEach(x => f.push({ c: ["Inicial", "Hacienda: " + nomCat(P, x.cat), fmt(x.cab, 0) + " cab.", "", "", n(x.imp)] }));

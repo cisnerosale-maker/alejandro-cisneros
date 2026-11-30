@@ -234,10 +234,10 @@
   const ex = p => arr(C, "exist." + p);
   const rex = (g, lado, i) => R && R.exist[g][lado][i] ? R.exist[g][lado][i] : {};
   const colToma = { lbl: "% toma", k: "toma", t: "num", d: 0, corto: true, ph: "100" };
-  T("#tGrEI", { rows: () => ex("granos.ei"), cols: [{ lbl: "Grano", k: "grano", t: "sel", opts: GRANOS }, { lbl: "Quintales", k: "qq", t: "num", d: 0 }, { lbl: "Importe DDJJ anterior", k: "imp", t: "num", tot: sumIdx(r => r.imp) }], nuevo: () => ({ grano: "soja" }) });
+  T("#tGrEI", { rows: () => ex("granos.ei"), cols: [{ lbl: "Grano", k: "grano", t: "sel", opts: GRANOS }, { lbl: "Quintales", k: "qq", t: "num", d: 2 }, { lbl: "Importe DDJJ anterior", k: "imp", t: "num", tot: sumIdx(r => r.imp) }], nuevo: () => ({ grano: "soja" }) });
   T("#tGrEF", {
     rows: () => ex("granos.ef"), cols: [
-      { lbl: "Grano", k: "grano", t: "sel", opts: GRANOS }, { lbl: "Quintales", k: "qq", t: "num", d: 0 },
+      { lbl: "Grano", k: "grano", t: "sel", opts: GRANOS }, { lbl: "Quintales", k: "qq", t: "num", d: 2 },
       { lbl: "$/qq neto", calc: (r, i) => fmt(rex("granos", "ef", i).pqq) },
       { lbl: "Importe único", k: "imp", t: "num", ph: (r, i) => "calculado" }, colToma,
       { lbl: "Valuación", calc: (r, i) => fmt(rex("granos", "ef", i).imp), tot: sumIdx((r, i) => rex("granos", "ef", i).imp) }
@@ -383,10 +383,10 @@
     $("#hVB").placeholder = fmt(P0.hacienda.valorBase);
     $("#hVBnota").textContent = "Informe del estudio al " + dmy(P0.hacienda.fecha) + ": $ " + fmt(P0.hacienda.valorBase) + " (preliminar).";
     // Resumen existencias
-    const t = R.exist.tot, ql = (o, nm, u) => Object.entries(o).map(([k, v]) => `${(nm[k] || {}).nombre || k}: ${fmt(v[0], 0)} → ${fmt(v[1], 0)} ${u}`).join(" · ");
+    const t = R.exist.tot, ql = (o, nm, u, d) => Object.entries(o).map(([k, v]) => `${(nm[k] || {}).nombre || k}: ${fmt(v[0], d)} → ${fmt(v[1], d)} ${u}`).join(" · ");
     const filas = [];
-    if (p.tipo === "agro" && p.agricola) { filas.push(["Granos", t.granosEI, t.granosEF, ql(R.exist.cantidades.granos, P0.granos, "qq")]); filas.push(["Sementeras", t.semEI, t.semEF, ql(R.exist.cantidades.sementeras, P0.sementeras, "ha")]); }
-    if (p.tipo === "agro" && p.ganadera) filas.push(["Hacienda", t.hacEI, t.hacEF, ql(R.exist.cantidades.hacienda, P0.hacienda.cats, "cab.")]);
+    if (p.tipo === "agro" && p.agricola) { filas.push(["Granos", t.granosEI, t.granosEF, ql(R.exist.cantidades.granos, P0.granos, "qq", 2)]); filas.push(["Sementeras", t.semEI, t.semEF, ql(R.exist.cantidades.sementeras, P0.sementeras, "ha", 2)]); }
+    if (p.tipo === "agro" && p.ganadera) filas.push(["Hacienda", t.hacEI, t.hacEF, ql(R.exist.cantidades.hacienda, P0.hacienda.cats, "cab.", 0)]);
     if (p.tipo === "comercial" || t.merEI || t.merEF) filas.push(["Mercaderías", t.merEI, t.merEF, ""]);
     $("#exRes").innerHTML = `<table class="ed"><thead><tr><th>Rubro</th><th class="r">Inicial</th><th class="r">Final</th><th class="r">Variación</th><th>Cantidades (inicio → cierre)</th></tr></thead><tbody>${filas.map(f => `<tr><td>${f[0]}</td><td class="v">${fmt(f[1])}</td><td class="v">${fmt(f[2])}</td><td class="v">${fmt(f[2] - f[1])}</td><td class="muted" style="font-size:12px">${f[3]}</td></tr>`).join("")}</tbody><tfoot><tr class="tot"><td>Total</td><td class="v">${fmt(t.EI)}</td><td class="v">${fmt(t.EF)}</td><td class="v">${fmt(t.variacion)}</td><td></td></tr></tfoot></table>`;
     // Arrendamientos
