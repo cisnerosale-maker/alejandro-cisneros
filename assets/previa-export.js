@@ -96,9 +96,16 @@
       S.push({ titulo: "Arrendamientos (qq de soja a $ " + fmt(R.arr.precioQQ) + "/qq)", cols: [["Arrendador", 50], ["qq contrato", 22, 1], ["Fact. años ant.", 28, 1], ["Deveng. no fact.", 28, 1], ["Dif. cotización", 26, 1], ["Ajuste", 28, 1]], filas: f });
     }
     const B = c.bu || {}, RB = R.bu;
-    if (R.hayTercera && ((B.anteriores || []).length || (B.altas || []).length || (B.ventas || []).length)) {
+    const porTotal = RB.modoAnt === "total";
+    if (R.hayTercera && ((porTotal ? (RB.totAnt.total || (B.bajasAnt || []).length) : (B.anteriores || []).length) || (B.altas || []).length || (B.ventas || []).length)) {
       const f = [];
-      (B.anteriores || []).forEach((x, i) => f.push({ c: ["Anterior", (x.desc || "") + (x.baja ? " (baja)" : ""), n(x.amort), fmt(RB.coefAnt, 4), "", RB.anteriores[i].amort], g: !!x.baja }));
+      if (porTotal && RB.totAnt.total) {
+        f.push({ c: ["Anterior", "Total de amortizaciones del año anterior", RB.totAnt.total, "", "", ""] });
+        const mot = { vida: "fin de vida útil", venta: "venta", otro: "otro" };
+        (B.bajasAnt || []).forEach(x => f.push({ c: ["Baja", (x.desc || "") + " (" + (mot[x.motivo] || x.motivo || "") + ")", -n(x.imp), "", "", ""], g: true }));
+        f.push({ c: ["Anterior", "Amortizaciones que siguen, actualizadas", RB.totAnt.base, fmt(RB.coefAnt, 4), "", RB.totAnt.amort] });
+      }
+      if (!porTotal) (B.anteriores || []).forEach((x, i) => f.push({ c: ["Anterior", (x.desc || "") + (x.baja ? " (baja)" : ""), n(x.amort), fmt(RB.coefAnt, 4), "", RB.anteriores[i].amort], g: !!x.baja }));
       (B.altas || []).forEach((x, i) => f.push({ c: ["Alta " + (x.mes ? x.mes.split("-").reverse().join("/") : ""), (x.desc || "") + " · " + (x.vida || "-") + " años", n(x.imp), fmt(RB.altas[i].coef, 4), "", RB.altas[i].amort] }));
       f.push({ c: ["", "Total amortizaciones", "", "", "", RB.amortTotal], b: true });
       (B.ventas || []).forEach((x, i) => f.push({ c: ["Venta " + (x.mes ? x.mes.split("-").reverse().join("/") : ""), (x.desc || "") + (x.reemplazo ? " (reemplazo)" : ""), n(x.precio), fmt(RB.ventas[i].coef, 4), RB.ventas[i].residual, RB.ventas[i].computa] }));

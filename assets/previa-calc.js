@@ -152,6 +152,13 @@
     const B = c.bu || {};
     const coefAnt = ipc(cierre) / ipc(cierreAnt);
     const anteriores = (B.anteriores || []).map(x => ({ amort: x.baja ? 0 : r2(n(x.amort) * coefAnt) }));
+    // Forma por total: amortizaciones del año anterior − las que ya no corresponden (fin de vida útil, venta, etc.), actualizado de punta a punta
+    const modoAnt = B.modoAnt || ((B.anteriores || []).length && B.totalAnt == null ? "detalle" : "total");
+    const bajasAnt = (B.bajasAnt || []).map(x => r2(n(x.imp)));
+    const totAnt = { total: r2(n(B.totalAnt)), bajas: r2(sum(bajasAnt)) };
+    totAnt.base = r2(totAnt.total - totAnt.bajas);
+    totAnt.amort = r2(Math.max(0, totAnt.base) * coefAnt);
+    if (modoAnt === "total" && totAnt.bajas > totAnt.total + 0.005) R.controles.push("Bienes de uso: las bajas ($ " + fmtN(totAnt.bajas) + ") superan el total de amortizaciones del año anterior ($ " + fmtN(totAnt.total) + ").");
     const altas = (B.altas || []).map(x => {
       const k = /^\d{4}-\d{2}$/.test(x.mes || "") ? x.mes : cierre;
       const coef = coefDesde(k);
@@ -167,7 +174,7 @@
     });
     R.bu = {
       coefAnt: Math.round(coefAnt * 10000) / 10000, anteriores, altas, ventas,
-      amortAnt: r2(sum(anteriores, x => x.amort)), amortAltas: r2(sum(altas, x => x.amort)),
+      modoAnt, totAnt, amortAnt: modoAnt === "total" ? totAnt.amort : r2(sum(anteriores, x => x.amort)), amortAltas: r2(sum(altas, x => x.amort)),
       resultadoVentas: r2(sum(ventas, x => x.computa)), comprasAnio: r2(sum(B.altas, x => x.imp))
     };
     R.bu.amortTotal = r2(R.bu.amortAnt + R.bu.amortAltas);

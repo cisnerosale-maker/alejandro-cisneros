@@ -71,12 +71,13 @@
 
   /* ---------------- Campos simples (data-f) ---------------- */
   const DEF_TRUE = new Set(["perfil.trabajaPersonalmente", "anticiposIPC"]);
+  function modoBu() { const b = C.bu || {}; return b.modoAnt || ((b.anteriores || []).length && b.totalAnt == null ? "detalle" : "total"); }
   function modoArr() { const a = C.arr || {}; return a.modo || ((a.contratos || []).length ? "detalle" : "simple"); }
   function pintarCampos(raiz) {
     $$("[data-f]", raiz).forEach(el => {
       const p = el.dataset.f, v = get(C, p);
       if (el.type === "checkbox") el.checked = v == null ? DEF_TRUE.has(p) : !!v;
-      else if (el.type === "radio") el.checked = (p === "arr.modo" ? modoArr() : v) === el.value;
+      else if (el.type === "radio") el.checked = (p === "arr.modo" ? modoArr() : p === "bu.modoAnt" ? modoBu() : v) === el.value;
       else if (el.tagName === "SELECT") el.value = v == null ? el.options[0].value : String(v);
       else if (el.dataset.t === "num") el.value = v == null ? "" : fmt(v);
       else el.value = v == null ? "" : v;
@@ -93,14 +94,14 @@
     if (el.type === "radio" && !el.checked) return;
     set(C, el.dataset.f, leerCampo(el));
     if (el.dataset.f === "nombre" || el.dataset.f === "periodo") pintarSelector();
-    if (/^perfil\.|^arr\.modo$/.test(el.dataset.f)) visibilidad();
+    if (/^perfil\.|^arr\.modo$|^bu\.modoAnt$/.test(el.dataset.f)) visibilidad();
     cambio();
   });
   document.addEventListener("change", e => {
     const el = e.target; if (!el.dataset || !el.dataset.f || !C) return;
     if (el.type === "checkbox" || el.type === "radio" || el.tagName === "SELECT") {
       if (el.type === "radio" && !el.checked) return;
-      set(C, el.dataset.f, leerCampo(el)); if (/^perfil\.|^arr\.modo$/.test(el.dataset.f)) visibilidad(); cambio();
+      set(C, el.dataset.f, leerCampo(el)); if (/^perfil\.|^arr\.modo$|^bu\.modoAnt$/.test(el.dataset.f)) visibilidad(); cambio();
     }
   });
   document.addEventListener("focusout", e => {
@@ -292,6 +293,14 @@
       { lbl: "Amortización actualizada", calc: (r, i) => fmt(rb("anteriores", i).amort), tot: sumIdx((r, i) => rb("anteriores", i).amort) }
     ], nuevo: () => ({}), addLbl: "Agregar bien"
   });
+  T("#tBuBajas", {
+    rows: () => arr(C, "bu.bajasAnt"), vacio: "Sin bajas.",
+    cols: [
+      { lbl: "Bien", k: "desc" },
+      { lbl: "Motivo", k: "motivo", t: "sel", opts: [["vida", "Fin de vida útil"], ["venta", "Venta"], ["otro", "Otro"]] },
+      { lbl: "Amortización del año anterior", k: "imp", t: "num", tot: sumIdx(r => r.imp) }
+    ], nuevo: () => ({ motivo: "vida" }), addLbl: "Agregar baja", totLabel: n => n + (n === 1 ? " baja" : " bajas")
+  });
   T("#tBuAlt", {
     rows: () => arr(C, "bu.altas"), vacio: "Sin altas.",
     cols: [
@@ -415,6 +424,13 @@
     ]);
     // Bienes de uso
     $("#buCoef").textContent = "Coeficiente IPC dic-" + String(+C.periodo - 1 || P0.periodo - 1).slice(2) + " → dic-" + String(C.periodo || P0.periodo).slice(2) + ": " + fmt(R.bu.coefAnt, 4) + (R.ipc.estimados.length ? " (con " + R.ipc.estimados.map(mesTxt).join(" y ") + " estimados al " + fmt(R.ipc.prom * 100, 2) + " % mensual, promedio de 12 meses)" : "") + ".";
+    const TA = R.bu.totAnt;
+    $("#buTotRes").innerHTML = det([
+      ["Total de amortizaciones del año anterior", fmt(TA.total)],
+      ["(−) Bajas", neg(TA.bajas)],
+      ["Amortizaciones que siguen", fmt(TA.base), "sub"],
+      ["× Coeficiente IPC dic a dic", fmt(R.bu.coefAnt, 4)],
+      ["Amortización actualizada de bienes anteriores", fmt(TA.amort), "tot"]]);
     const cbu = R.hol.renglones.filter(x => x.flag === "cbu" && x.base), vbu = R.hol.renglones.filter(x => x.flag === "vbu" && x.base);
     $("#buCbu").innerHTML = cbu.length ? `Holistor informa compras de bienes de uso por <b>$ ${fmt(cbu.reduce((a, x) => a + x.base, 0))}</b> (${cbu.map(x => esc(x.cod)).join(", ")}). Cargalas como altas con su mes. <button type="button" class="add" id="addCbu">Agregar como alta</button>` : "";
     $("#buVbu").innerHTML = vbu.length ? `Holistor informa ventas de bienes de uso por <b>$ ${fmt(vbu.reduce((a, x) => a + x.base, 0))}</b> (${vbu.map(x => esc(x.cod)).join(", ")}). <button type="button" class="add" id="addVbu">Agregar como venta</button>` : "";
@@ -476,6 +492,8 @@
     $("#pxMer").hidden = p.tipo !== "comercial";
     const simple = modoArr() === "simple";
     $("#arrSimple").hidden = !simple; $("#tArr").hidden = simple;
+    const buTot = modoBu() === "total";
+    $("#buTotal").hidden = !buTot; $("#tBuAnt").hidden = buTot;
     $("#p1ra").hidden = !p.alquileres; $("#p4ta").hidden = !p.cuarta; $("#otrVacio").hidden = !!(p.alquileres || p.cuarta);
     const act = $("#tabs button[aria-selected=true]");
     if (act && act.hidden) tab("cli");
