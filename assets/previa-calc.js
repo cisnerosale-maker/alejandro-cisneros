@@ -281,8 +281,16 @@
     /* ---------- Comparativo ---------- */
     const ca = c.comp || {};
     const fila = (nombre, act, ant) => ({ nombre, act: r2(act), ant: n(ant), dif: r2(act - n(ant)), pct: n(ant) ? (act - n(ant)) / Math.abs(n(ant)) : null });
+    // Existencias: la final del año anterior es la inicial de este ejercicio (no hace falta cargarla)
+    const t = ex.tot, filasEx = [];
+    if (t.EI || t.EF) {
+      [["Granos", t.granosEF, t.granosEI], ["Sementeras", t.semEF, t.semEI], ["Hacienda", t.hacEF, t.hacEI], ["Mercaderías", t.merEF, t.merEI]]
+        .filter(x => x[1] || x[2]).forEach(x => filasEx.push(Object.assign(fila("   " + x[0], x[1], x[2]), { sub: true })));
+      filasEx.unshift(fila("Existencia final", t.EF, t.EI));
+      if (filasEx.length === 2) filasEx.pop(); // un solo rubro: alcanza con el total
+    }
     R.comparativo = [
-      fila("Ingresos", R.ingresosTotales, ca.ingresos),
+      fila("Ingresos", R.ingresosTotales, ca.ingresos), ...filasEx,
       fila("Utilidad antes de deducciones", R.gananciaNeta, ca.utilidad),
       fila("Ganancia sujeta a impuesto", R.gsi, ca.gsi),
       fila("Impuesto determinado", R.impuesto, ca.impuesto)

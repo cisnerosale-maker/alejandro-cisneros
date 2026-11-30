@@ -465,7 +465,7 @@
       [A.cantidad + " anticipos del " + A.pct + " %", A.cuota ? "$ " + fmt(A.cuota) + " c/u" : "No corresponden (base ≤ $ " + fmt(P0.anticipos.minimo, 0) + ")"],
       ["Total anticipos " + (per + 1), fmt(A.total), "tot"]]);
     const cmp = R.comparativo;
-    $("#liqComp").innerHTML = `<table class="ed"><thead><tr><th>Concepto</th><th class="r">${per - 1}</th><th class="r">${per} (previa)</th><th class="r">Diferencia</th><th class="r">Var. %</th></tr></thead><tbody>${cmp.map(f => `<tr><td>${f.nombre}</td><td class="v">${f.ant ? fmt(f.ant) : "—"}</td><td class="v">${fmt(f.act)}</td><td class="v">${f.ant ? fmt(f.dif) : "—"}</td><td class="v">${f.pct == null ? "—" : fmt(f.pct * 100, 1) + " %"}</td></tr>`).join("")}
+    $("#liqComp").innerHTML = `<table class="ed"><thead><tr><th>Concepto</th><th class="r">${per - 1}</th><th class="r">${per} (previa)</th><th class="r">Diferencia</th><th class="r">Var. %</th></tr></thead><tbody>${cmp.map(f => `<tr${f.sub ? ' class="muted"' : ""}><td>${f.sub ? "&nbsp;&nbsp;&nbsp;" + f.nombre.trim() : f.nombre}</td><td class="v">${f.ant ? fmt(f.ant) : "—"}</td><td class="v">${fmt(f.act)}</td><td class="v">${f.ant ? fmt(f.dif) : "—"}</td><td class="v">${f.pct == null ? "—" : fmt(f.pct * 100, 1) + " %"}</td></tr>`).join("")}
       <tr><td>Alícuota efectiva</td><td class="v">${R.alicEfectivaAnt == null ? "—" : fmtP(R.alicEfectivaAnt)}</td><td class="v">${fmtP(R.alicEfectiva)}</td><td></td><td></td></tr></tbody></table>`;
   }
   function pintarResumen() {
