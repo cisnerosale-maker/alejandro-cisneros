@@ -71,11 +71,12 @@
 
   /* ---------------- Campos simples (data-f) ---------------- */
   const DEF_TRUE = new Set(["perfil.trabajaPersonalmente", "anticiposIPC"]);
+  function modoArr() { const a = C.arr || {}; return a.modo || ((a.contratos || []).length ? "detalle" : "simple"); }
   function pintarCampos(raiz) {
     $$("[data-f]", raiz).forEach(el => {
       const p = el.dataset.f, v = get(C, p);
       if (el.type === "checkbox") el.checked = v == null ? DEF_TRUE.has(p) : !!v;
-      else if (el.type === "radio") el.checked = v === el.value;
+      else if (el.type === "radio") el.checked = (p === "arr.modo" ? modoArr() : v) === el.value;
       else if (el.tagName === "SELECT") el.value = v == null ? el.options[0].value : String(v);
       else if (el.dataset.t === "num") el.value = v == null ? "" : fmt(v);
       else el.value = v == null ? "" : v;
@@ -92,14 +93,14 @@
     if (el.type === "radio" && !el.checked) return;
     set(C, el.dataset.f, leerCampo(el));
     if (el.dataset.f === "nombre" || el.dataset.f === "periodo") pintarSelector();
-    if (/^perfil\./.test(el.dataset.f)) visibilidad();
+    if (/^perfil\.|^arr\.modo$/.test(el.dataset.f)) visibilidad();
     cambio();
   });
   document.addEventListener("change", e => {
     const el = e.target; if (!el.dataset || !el.dataset.f || !C) return;
     if (el.type === "checkbox" || el.type === "radio" || el.tagName === "SELECT") {
       if (el.type === "radio" && !el.checked) return;
-      set(C, el.dataset.f, leerCampo(el)); if (/^perfil\./.test(el.dataset.f)) visibilidad(); cambio();
+      set(C, el.dataset.f, leerCampo(el)); if (/^perfil\.|^arr\.modo$/.test(el.dataset.f)) visibilidad(); cambio();
     }
   });
   document.addEventListener("focusout", e => {
@@ -394,6 +395,16 @@
     $("#aPre").placeholder = fmt(sojaHoy || pz.soja);
     $("#aPreNota").textContent = sojaHoy ? "Si lo dejás vacío se usa la pizarra del " + dmy(HOY.fecha) + " ($ " + fmt(sojaHoy, 0) + "/tn)." : "Si lo dejás vacío se usa la pizarra de existencias.";
     const factCont = (C.arr && C.arr.contratos || []).reduce((a, x) => a + (+x.facturado || 0), 0);
+    if (A.modo === "simple" && (A.qqDev || A.qqAdeud)) {
+      $("#arrRes").innerHTML = det([
+        ["qq devengados en el año (" + fmt(A.qqDev, 2) + " qq × $ " + fmt(A.precioQQ) + "/qq)", fmt(A.devengadoSimple)],
+        A.qqAdeud ? ["(±) Diferencia de cotización de lo adeudado: " + fmt(A.qqAdeud, 2) + " qq × ($ " + fmt(A.precioQQ) + " − $ " + fmt(A.precioAntQQ) + ")", fmt(A.difCot)] : "-",
+        ["Gasto de arrendamientos del año", fmt(A.gastoTotal), "tot"],
+        ["(−) Facturado en el año según Holistor (ARR), ya incluido en los gastos", neg(A.holistor)],
+        ["Ajuste al gasto (va a la liquidación)", fmt(A.ajuste), "sub"],
+        ["Equivale a", fmt(A.qqTotal, 2) + " qq"]
+      ]) + `<p class="nota">El simplificado valúa todo lo devengado al precio de cierre. Si querés usar el precio real de cada factura, pasá al detallado por arrendador.</p>`;
+    } else
     $("#arrRes").innerHTML = det([
       ["Facturado en el año según Holistor (ARR)", fmt(A.holistor)],
       factCont && Math.abs(factCont - A.holistor) > 1 ? ["<span style='color:var(--bad)'>Lo cargado por arrendador suma $ " + fmt(factCont) + ": no coincide con Holistor</span>", ""] : "-",
@@ -463,6 +474,8 @@
     $("#pxPrecios").hidden = $("#pxGranos").hidden = $("#pxSem").hidden = !(agro && p.agricola);
     $("#pxHac").hidden = !(agro && p.ganadera);
     $("#pxMer").hidden = p.tipo !== "comercial";
+    const simple = modoArr() === "simple";
+    $("#arrSimple").hidden = !simple; $("#tArr").hidden = simple;
     $("#p1ra").hidden = !p.alquileres; $("#p4ta").hidden = !p.cuarta; $("#otrVacio").hidden = !!(p.alquileres || p.cuarta);
     const act = $("#tabs button[aria-selected=true]");
     if (act && act.hidden) tab("cli");

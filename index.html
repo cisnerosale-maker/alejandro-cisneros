@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="assets/estudio.css?v=20261130c">
-<link rel="stylesheet" href="assets/previas.css?v=20261130c">
+<link rel="stylesheet" href="assets/estudio.css?v=20261130d">
+<link rel="stylesheet" href="assets/previas.css?v=20261130d">
 </head>
 <body>
 
@@ -209,9 +209,20 @@
       <section data-panel="arr" class="main" hidden>
         <div class="panel">
           <h2>Arrendamientos pagados</h2>
-          <p class="nota">Por arrendador, en quintales de soja a pizarra llena. Lo facturado en el ejercicio sale de Holistor (ARR); acá se corrige para llegar al gasto devengado.</p>
+          <p class="nota">En quintales de soja a pizarra llena. Lo facturado en el año sale de Holistor (ARR) y ya está en los gastos; acá se calcula el ajuste para llegar al gasto devengado.</p>
+          <div class="seg">
+            <label><input type="radio" name="arrModo" value="simple" data-f="arr.modo"> Simplificado (con totales)</label>
+            <label><input type="radio" name="arrModo" value="detalle" data-f="arr.modo"> Detallado por arrendador</label>
+          </div>
           <div class="fields cols3">
             <div class="field"><label for="aPre">Precio soja al último cierre ($/tn)</label><input type="text" id="aPre" class="amount" data-f="arr.precio" data-t="num" inputmode="decimal"><small id="aPreNota"></small></div>
+          </div>
+          <div id="arrSimple">
+            <div class="fields cols3">
+              <div class="field"><label>qq devengados en el año (todos los contratos)</label><input type="text" class="amount" data-f="arr.sQqDev" data-t="num" inputmode="decimal"><small>Lo que corresponde al ejercicio, esté facturado o no.</small></div>
+              <div class="field"><label>qq adeudados del año anterior</label><input type="text" class="amount" data-f="arr.sQqAdeud" data-t="num" inputmode="decimal"><small>Lo que se debía al cierre anterior (para la diferencia de cotización).</small></div>
+              <div class="field"><label>Soja al cierre anterior ($/tn)</label><input type="text" class="amount" data-f="arr.sPrecioAnt" data-t="num" inputmode="decimal"></div>
+            </div>
           </div>
           <div class="tbl-wrap" id="tArr"></div>
           <div class="tbl-wrap" id="arrRes"></div>
@@ -353,11 +364,11 @@
 <dialog id="dlg"><form method="dialog" id="dlgForm"><h2 id="dlgTit"></h2><div id="dlgBody"></div><div class="btns"><button type="button" class="sec" id="dlgNo">Cancelar</button><button type="submit" id="dlgSi">Aceptar</button></div></form></dialog>
 <input type="file" id="fileResp" accept=".json,application/json" hidden>
 
-<script src="assets/parametros.js?v=20261130c"></script>
-<script src="assets/previa-calc.js?v=20261130c"></script>
-<script src="assets/previa-holistor.js?v=20261130c"></script>
-<script src="assets/boveda.js?v=20261130c"></script>
-<script src="assets/previa-export.js?v=20261130c"></script>
-<script src="assets/previas-ui.js?v=20261130c"></script>
+<script src="assets/parametros.js?v=20261130d"></script>
+<script src="assets/previa-calc.js?v=20261130d"></script>
+<script src="assets/previa-holistor.js?v=20261130d"></script>
+<script src="assets/boveda.js?v=20261130d"></script>
+<script src="assets/previa-export.js?v=20261130d"></script>
+<script src="assets/previas-ui.js?v=20261130d"></script>
 </body>
 </html>

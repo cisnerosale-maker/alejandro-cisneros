@@ -131,9 +131,20 @@
       menosAnt: r2(sum(contratos, x => x.menosAnt)), devNoFact: r2(sum(contratos, x => x.devNoFact)), difCot: r2(sum(contratos, x => x.difCot)),
       ajuste: r2(sum(contratos, x => x.ajuste)), holistor: r2(arrHol)
     };
+    R.arr.modo = A.modo || ((A.contratos || []).length ? "detalle" : "simple");
+    // Sin qq devengados cargados no se ajusta nada: queda lo facturado en Holistor
+    if (R.arr.modo === "simple" && (n(A.sQqDev) || n(A.sQqAdeud))) {
+      // Totales: qq devengados del año a precio de cierre + diferencia de cotización de lo adeudado del año anterior − lo facturado (Holistor ARR)
+      const pAnt = n(A.sPrecioAnt) / 10;
+      if (pareceQQ(A.sPrecioAnt, P.pizarra.soja)) R.controles.push("Arrendamientos: la soja al cierre anterior ($ " + fmtN(A.sPrecioAnt) + ") parece por quintal. Se carga en $ por tonelada (1 tn = 10 qq).");
+      const devengado = n(A.sQqDev) * pS, difCot = n(A.sQqAdeud) * (pS - pAnt);
+      if (n(A.sQqAdeud) && !n(A.sPrecioAnt)) R.controles.push("Arrendamientos: hay qq adeudados del año anterior pero falta la soja al cierre anterior para calcular la diferencia de cotización.");
+      const gasto = devengado + difCot;
+      Object.assign(R.arr, { contratos: [], devengadoSimple: r2(devengado), difCot: r2(difCot), menosAnt: 0, devNoFact: 0, ajuste: r2(gasto - arrHol), qqDev: n(A.sQqDev), qqAdeud: n(A.sQqAdeud), precioAntQQ: r2(pAnt) });
+    }
     R.arr.gastoTotal = r2(arrHol + R.arr.ajuste);
     R.arr.qqTotal = pS ? r2(R.arr.gastoTotal / pS) : 0;
-    R.arr.qqContratos = r2(sum(A.contratos, x => x.qqAnuales));
+    R.arr.qqContratos = R.arr.modo === "simple" ? 0 : r2(sum(A.contratos, x => x.qqAnuales));
     if (R.arr.qqContratos && Math.abs(R.arr.qqTotal - R.arr.qqContratos) / R.arr.qqContratos > 0.15)
       R.controles.push("Arrendamientos: el gasto total equivale a " + fmtN(R.arr.qqTotal, 0) + " qq de soja contra " + fmtN(R.arr.qqContratos, 0) + " qq de los contratos. Revisá la carga.");
 

@@ -79,7 +79,15 @@
       S.push({ titulo: "Existencias", nota: "Pizarra Rosario $/tn" + (E.pizarraFecha ? " del " + dmy(E.pizarraFecha) : " al " + dmy(P.pizarra.fecha)) + ": " + Object.keys(P.granos).map(k => nomGrano(P, k) + " " + fmt(pz[k], 0)).join(" · ") + (tieneAgro(c) && (c.perfil || {}).ganadera ? " · Vaca base $ " + fmt(E.hacienda && E.hacienda.valorBase != null ? E.hacienda.valorBase : P.hacienda.valorBase) : ""),
         cols: [["", 16], ["Concepto", 54], ["Cantidad", 26, 1], ["Precio", 34, 1], ["Toma", 16, 1], ["Importe", 36, 1]], filas: f });
     }
-    if (R.hayTercera && ((c.arr && (c.arr.contratos || []).length) || R.arr.holistor)) {
+    if (R.hayTercera && R.arr.modo === "simple" && (R.arr.qqDev || R.arr.qqAdeud)) {
+      const A = R.arr;
+      S.push({ titulo: "Arrendamientos (simplificado, qq de soja a $ " + fmt(A.precioQQ) + "/qq)", cols: [["Concepto", 140], ["Importe", 42, 1]], filas: [
+        { c: ["qq devengados en el año: " + fmt(A.qqDev, 2) + " qq", A.devengadoSimple] },
+        A.qqAdeud ? { c: ["Diferencia de cotización de lo adeudado: " + fmt(A.qqAdeud, 2) + " qq x ($ " + fmt(A.precioQQ) + " - $ " + fmt(A.precioAntQQ) + ")", A.difCot] } : null,
+        { c: ["Gasto de arrendamientos del año", A.gastoTotal], b: true },
+        { c: ["(-) Facturado en el año según Holistor (ARR)", -A.holistor] },
+        { c: ["Ajuste al gasto", A.ajuste], b: true }].filter(Boolean) });
+    } else if (R.hayTercera && ((c.arr && (c.arr.contratos || []).length) || R.arr.holistor)) {
       const f = (c.arr && c.arr.contratos || []).map((x, i) => { const r = R.arr.contratos[i]; return { c: [x.arrendador || "", fmt(x.qqAnuales, 2), r.menosAnt ? -r.menosAnt : null, r.devNoFact, r.difCot, r.ajuste] }; });
       const nArr = (c.arr && c.arr.contratos || []).length;
       f.push({ c: ["Total (" + nArr + (nArr === 1 ? " arrendador)" : " arrendadores)"), fmt(R.arr.qqContratos, 2), -R.arr.menosAnt, R.arr.devNoFact, R.arr.difCot, R.arr.ajuste], b: true });
