@@ -76,6 +76,9 @@
     const pct = k => n((E.pctNeto || {})[k] != null ? E.pctNeto[k] : (P.granos[k] || {}).pctNeto);
     const rel = k => n((E.relSem || {})[k] != null ? E.relSem[k] : (P.sementeras[k] || {}).rel);
     const toma = x => (x.toma == null || x.toma === "" ? 100 : n(x.toma)) / 100;
+    // Control de unidades: los precios se cargan en $/tn; uno 10 veces más chico que la planilla parece estar en $/qq
+    const pareceQQ = (v, ref) => n(v) > 0 && n(ref) > 0 && n(v) < n(ref) * 0.3;
+    Object.keys(E.pizarra || {}).forEach(k => { if (pareceQQ(E.pizarra[k], P.pizarra[k])) R.controles.push("Pizarra de " + ((P.granos[k] || {}).nombre || k) + ": $ " + fmtN(E.pizarra[k]) + " parece un precio por quintal. Los precios se cargan en $ por tonelada (1 tn = 10 qq)."); });
     const fijo = x => x.imp != null && x.imp !== "";   // importe único cargado a mano: reemplaza al cálculo
     const ex = { granos: { ei: [], ef: [] }, sementeras: { ei: [], ef: [] }, hacienda: { ei: [], ef: [] } };
     const G = E.granos || {}, S = E.sementeras || {}, HA = E.hacienda || {};
@@ -110,6 +113,8 @@
     const A = c.arr || {};
     const sojaHoy = (P.pizarraHoy || {}).soja;
     const pS = n(A.precio != null && A.precio !== "" ? A.precio : (sojaHoy || piz.soja)) / 10; // $ por qq (pizarra soja al último cierre)
+    if (pareceQQ(A.precio, P.pizarra.soja)) R.controles.push("Arrendamientos: el precio de la soja ($ " + fmtN(A.precio) + ") parece por quintal. Se carga en $ por tonelada (1 tn = 10 qq).");
+    (A.contratos || []).forEach(x => { if (pareceQQ(x.precioAnt, P.pizarra.soja)) R.controles.push("Arrendamientos" + (x.arrendador ? " (" + x.arrendador + ")" : "") + ": la soja al cierre anterior ($ " + fmtN(x.precioAnt) + ") parece por quintal. Se carga en $ por tonelada."); });
     const contratos = (A.contratos || []).map(x => {
       const pAnt = n(x.precioAnt) / 10;
       const menosAnt = n(x.factAnt);
