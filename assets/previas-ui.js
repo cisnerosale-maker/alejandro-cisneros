@@ -140,7 +140,7 @@
         h += "</tr>";
       });
       h += "</tbody>";
-      if (hayTot && idx.length) h += `<tfoot><tr class="tot">${cols.map((c, ci) => c.tot ? `<td class="v" data-tot="${ci}"></td>` : `<td>${ci === 0 ? "Total" : ""}</td>`).join("")}${cfg.nuevo || cfg.borrar ? "<td></td>" : ""}</tr></tfoot>`;
+      if (hayTot && idx.length) h += `<tfoot><tr class="tot">${cols.map((c, ci) => c.tot ? `<td class="v" data-tot="${ci}"></td>` : `<td>${ci === 0 ? (cfg.totLabel ? cfg.totLabel(idx.length) : "Total") : ""}</td>`).join("")}${cfg.nuevo || cfg.borrar ? "<td></td>" : ""}</tr></tfoot>`;
       h += "</table>";
       if (cfg.nuevo) h += `<button type="button" class="add" data-add>+ ${cfg.addLbl || "Agregar renglón"}</button>`;
       t.el.innerHTML = h; t.upd();
@@ -153,7 +153,7 @@
         $$("td[data-c]", tr).forEach(td => { td.textContent = cfg.cols[+td.dataset.c].calc(rs[i], i); });
         if (cfg.rowCls) tr.className = cfg.rowCls(rs[i]);
       });
-      $$("td[data-tot]", t.el).forEach(td => { td.textContent = fmt(cfg.cols[+td.dataset.tot].tot(visibles(), rs)); });
+      $$("td[data-tot]", t.el).forEach(td => { const c = cfg.cols[+td.dataset.tot]; td.textContent = fmt(c.tot(visibles(), rs), c.totD != null ? c.totD : c.d); });
     };
     t.el.addEventListener("input", e => {
       const el = e.target, k = el.dataset.k; if (!k) return;
@@ -243,14 +243,14 @@
       { lbl: "Valuación", calc: (r, i) => fmt(rex("granos", "ef", i).imp), tot: sumIdx((r, i) => rex("granos", "ef", i).imp) }
     ], nuevo: () => ({ grano: "soja" })
   });
-  T("#tSeEI", { rows: () => ex("sementeras.ei"), cols: [{ lbl: "Cultivo", k: "cultivo", t: "sel", opts: SEMS }, { lbl: "Hectáreas", k: "ha", t: "num" }, { lbl: "Importe DDJJ anterior", k: "imp", t: "num", tot: sumIdx(r => r.imp) }], nuevo: () => ({ cultivo: "maiz" }) });
+  T("#tSeEI", { rows: () => ex("sementeras.ei"), cols: [{ lbl: "Cultivo", k: "cultivo", t: "sel", opts: SEMS }, { lbl: "Hectáreas", k: "ha", t: "num", tot: sumIdx(r => r.ha) }, { lbl: "Importe DDJJ anterior", k: "imp", t: "num", tot: sumIdx(r => r.imp) }], nuevo: () => ({ cultivo: "maiz" }), totLabel: n => "Total hectáreas" });
   T("#tSeEF", {
     rows: () => ex("sementeras.ef"), cols: [
-      { lbl: "Cultivo", k: "cultivo", t: "sel", opts: SEMS }, { lbl: "Hectáreas", k: "ha", t: "num" },
+      { lbl: "Cultivo", k: "cultivo", t: "sel", opts: SEMS }, { lbl: "Hectáreas", k: "ha", t: "num", tot: sumIdx(r => r.ha) },
       { lbl: "$/ha", calc: (r, i) => fmt(rex("sementeras", "ef", i).pha) },
       { lbl: "Importe único", k: "imp", t: "num", ph: "calculado" }, colToma,
       { lbl: "Valuación", calc: (r, i) => fmt(rex("sementeras", "ef", i).imp), tot: sumIdx((r, i) => rex("sementeras", "ef", i).imp) }
-    ], nuevo: () => ({ cultivo: "maiz" })
+    ], nuevo: () => ({ cultivo: "maiz" }), totLabel: n => "Total hectáreas"
   });
   T("#tHaEI", { rows: () => ex("hacienda.ei"), cols: [{ lbl: "Categoría", k: "cat", t: "sel", opts: CATS }, { lbl: "Cabezas", k: "cab", t: "num", d: 0 }, { lbl: "Importe DDJJ anterior", k: "imp", t: "num", tot: sumIdx(r => r.imp) }], nuevo: () => ({ cat: "vacas" }) });
   T("#tHaEF", {
@@ -268,16 +268,16 @@
   T("#tArr", {
     rows: () => arr(C, "arr.contratos"), vacio: "Agregá un renglón por arrendador.",
     cols: [
-      { lbl: "Arrendador", k: "arrendador" }, { lbl: "qq anuales contrato", k: "qqAnuales", t: "num", d: 0 },
-      { lbl: "Facturado en el año $", k: "facturado", t: "num" },
-      { lbl: "(−) Facturas de años anteriores $", k: "factAnt", t: "num" }, { lbl: "qq de esas facturas", k: "qqFactAnt", t: "num", d: 0 },
-      { lbl: "Soja cierre anterior $/tn", k: "precioAnt", t: "num" }, { lbl: "qq anteriores impagos", k: "qqImpagosAnt", t: "num", d: 0 },
-      { lbl: "(+) qq devengados no facturados", k: "qqDevNoFact", t: "num", d: 0 },
+      { lbl: "Arrendador", k: "arrendador" }, { lbl: "qq anuales contrato", k: "qqAnuales", t: "num", d: 2, tot: sumIdx(r => r.qqAnuales) },
+      { lbl: "Facturado en el año $", k: "facturado", t: "num", tot: sumIdx(r => r.facturado) },
+      { lbl: "(−) Facturas de años anteriores $", k: "factAnt", t: "num", tot: sumIdx(r => r.factAnt) }, { lbl: "qq de esas facturas", k: "qqFactAnt", t: "num", d: 2, tot: sumIdx(r => r.qqFactAnt) },
+      { lbl: "Soja cierre anterior $/tn", k: "precioAnt", t: "num" }, { lbl: "qq anteriores impagos", k: "qqImpagosAnt", t: "num", d: 2, tot: sumIdx(r => r.qqImpagosAnt) },
+      { lbl: "(+) qq devengados no facturados", k: "qqDevNoFact", t: "num", d: 2, tot: sumIdx(r => r.qqDevNoFact) },
       { lbl: "Dif. cotización", calc: (r, i) => fmt(ra(i).difCot), tot: sumIdx((r, i) => ra(i).difCot) },
       { lbl: "Ajuste al gasto", calc: (r, i) => fmt(ra(i).ajuste), tot: sumIdx((r, i) => ra(i).ajuste) },
       { lbl: "Gasto del año", calc: (r, i) => fmt(ra(i).gasto), tot: sumIdx((r, i) => ra(i).gasto) },
-      { lbl: "Equivale qq", calc: (r, i) => fmt(ra(i).qqEquiv, 0) }
-    ], nuevo: () => ({}), addLbl: "Agregar arrendador"
+      { lbl: "Equivale qq", calc: (r, i) => fmt(ra(i).qqEquiv, 2), tot: sumIdx((r, i) => ra(i).qqEquiv), totD: 2 }
+    ], nuevo: () => ({}), addLbl: "Agregar arrendador", totLabel: n => n + (n === 1 ? " arrendador" : " arrendadores")
   });
 
   /* Bienes de uso */
@@ -399,7 +399,8 @@
       factCont && Math.abs(factCont - A.holistor) > 1 ? ["<span style='color:var(--bad)'>Lo cargado por arrendador suma $ " + fmt(factCont) + ": no coincide con Holistor</span>", ""] : "-",
       ["(−) Facturas de años anteriores", neg(A.menosAnt)], ["(+) Devengado no facturado", fmt(A.devNoFact)], ["(±) Diferencia de cotización", fmt(A.difCot)],
       ["Gasto de arrendamientos del año", fmt(A.gastoTotal), "tot"],
-      ["Equivale a (qq de soja a $ " + fmt(A.precioQQ) + "/qq)", fmt(A.qqTotal, 0) + " qq"], A.qqContratos ? ["qq anuales según contratos", fmt(A.qqContratos, 0) + " qq"] : "-"
+      ["Equivale a (qq de soja a $ " + fmt(A.precioQQ) + "/qq)", fmt(A.qqTotal, 2) + " qq"], A.qqContratos ? ["qq anuales según contratos", fmt(A.qqContratos, 2) + " qq"] : "-",
+      (C.arr && C.arr.contratos || []).length ? ["Cantidad de arrendadores", String(C.arr.contratos.length)] : "-"
     ]);
     // Bienes de uso
     $("#buCoef").textContent = "Coeficiente IPC dic-" + String(+C.periodo - 1 || P0.periodo - 1).slice(2) + " → dic-" + String(C.periodo || P0.periodo).slice(2) + ": " + fmt(R.bu.coefAnt, 4) + (R.ipc.estimados.length ? " (con " + R.ipc.estimados.map(mesTxt).join(" y ") + " estimados al " + fmt(R.ipc.prom * 100, 2) + " % mensual, promedio de 12 meses)" : "") + ".";

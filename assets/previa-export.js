@@ -67,6 +67,9 @@
       (E.granos && E.granos.ef || []).forEach((x, i) => f.push({ c: ["Final", "Granos: " + nomGrano(P, x.grano), fmt(x.qq, 2) + " qq", x.imp != null ? "importe único" : "$ " + fmt(X.granos.ef[i].pqq) + "/qq", fmt(x.toma == null ? 100 : x.toma, 0) + " %", X.granos.ef[i].imp] }));
       (E.sementeras && E.sementeras.ei || []).forEach(x => f.push({ c: ["Inicial", "Sementera: " + nomSem(P, x.cultivo), fmt(x.ha) + " ha", "", "", n(x.imp)] }));
       (E.sementeras && E.sementeras.ef || []).forEach((x, i) => f.push({ c: ["Final", "Sementera: " + nomSem(P, x.cultivo), fmt(x.ha) + " ha", x.imp != null ? "importe único" : "$ " + fmt(X.sementeras.ef[i].pha) + "/ha", fmt(x.toma == null ? 100 : x.toma, 0) + " %", X.sementeras.ef[i].imp] }));
+      const haEI = (E.sementeras && E.sementeras.ei || []).reduce((t, x) => t + n(x.ha), 0), haEF = (E.sementeras && E.sementeras.ef || []).reduce((t, x) => t + n(x.ha), 0);
+      if (haEI) f.push({ c: ["Inicial", "Sementeras: total hectáreas", fmt(haEI) + " ha", "", "", ""], b: true });
+      if (haEF) f.push({ c: ["Final", "Sementeras: total hectáreas", fmt(haEF) + " ha", "", "", ""], b: true });
       (E.hacienda && E.hacienda.ei || []).forEach(x => f.push({ c: ["Inicial", "Hacienda: " + nomCat(P, x.cat), fmt(x.cab, 0) + " cab.", "", "", n(x.imp)] }));
       (E.hacienda && E.hacienda.ef || []).forEach((x, i) => f.push({ c: ["Final", "Hacienda: " + nomCat(P, x.cat), fmt(x.cab, 0) + " cab.", x.imp != null ? "importe único" : "$ " + fmt(X.hacienda.ef[i].vc) + "/cab.", fmt(x.toma == null ? 100 : x.toma, 0) + " %", X.hacienda.ef[i].imp] }));
       if (X.tot.merEI) f.push({ c: ["Inicial", "Mercaderías", "", "", "", X.tot.merEI] });
@@ -77,10 +80,11 @@
         cols: [["", 16], ["Concepto", 54], ["Cantidad", 26, 1], ["Precio", 34, 1], ["Toma", 16, 1], ["Importe", 36, 1]], filas: f });
     }
     if (R.hayTercera && ((c.arr && (c.arr.contratos || []).length) || R.arr.holistor)) {
-      const f = (c.arr && c.arr.contratos || []).map((x, i) => { const r = R.arr.contratos[i]; return { c: [x.arrendador || "", fmt(x.qqAnuales, 0), r.menosAnt ? -r.menosAnt : null, r.devNoFact, r.difCot, r.ajuste] }; });
-      f.push({ c: ["Total ajuste", fmt(R.arr.qqContratos, 0), -R.arr.menosAnt, R.arr.devNoFact, R.arr.difCot, R.arr.ajuste], b: true });
+      const f = (c.arr && c.arr.contratos || []).map((x, i) => { const r = R.arr.contratos[i]; return { c: [x.arrendador || "", fmt(x.qqAnuales, 2), r.menosAnt ? -r.menosAnt : null, r.devNoFact, r.difCot, r.ajuste] }; });
+      const nArr = (c.arr && c.arr.contratos || []).length;
+      f.push({ c: ["Total (" + nArr + (nArr === 1 ? " arrendador)" : " arrendadores)"), fmt(R.arr.qqContratos, 2), -R.arr.menosAnt, R.arr.devNoFact, R.arr.difCot, R.arr.ajuste], b: true });
       f.push({ c: ["Facturado en el año (Holistor ARR)", "", "", "", "", R.arr.holistor] });
-      f.push({ c: ["Gasto de arrendamientos del año", fmt(R.arr.qqTotal, 0) + " qq", "", "", "", R.arr.gastoTotal], b: true });
+      f.push({ c: ["Gasto de arrendamientos del año", fmt(R.arr.qqTotal, 2) + " qq", "", "", "", R.arr.gastoTotal], b: true });
       S.push({ titulo: "Arrendamientos (qq de soja a $ " + fmt(R.arr.precioQQ) + "/qq)", cols: [["Arrendador", 50], ["qq contrato", 22, 1], ["Fact. años ant.", 28, 1], ["Deveng. no fact.", 28, 1], ["Dif. cotización", 26, 1], ["Ajuste", 28, 1]], filas: f });
     }
     const B = c.bu || {}, RB = R.bu;
