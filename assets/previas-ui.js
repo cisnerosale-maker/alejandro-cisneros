@@ -118,6 +118,7 @@
     function celda(c, r, i, ci) {
       if (c.calc) return `<td class="v" data-c="${ci}"></td>`;
       if (c.ro) return `<td class="${c.cls || ""}">${c.ro(r, i)}</td>`;
+      if (c.edit && !c.edit(r) && c.t === "chk") return `<td class="c"></td>`;
       if (c.edit && !c.edit(r)) { const v = r[c.k]; return `<td class="${c.t === "num" ? "v" : c.cls || ""}">${c.t === "num" ? fmt(v) : esc(v)}</td>`; }
       const ph = c.ph ? ` placeholder="${esc(typeof c.ph === "function" ? c.ph(r, i) : c.ph)}"` : "";
       const v = r[c.k];
@@ -133,7 +134,7 @@
     t.render = () => {
       const cols = cfg.cols, rs = rows(), idx = visibles();
       const hayTot = cols.some(c => c.tot);
-      let h = `<table class="ed"><thead><tr>${cols.map(c => `<th class="${c.calc || c.t === "num" || c.t === "int" ? "r" : c.t === "chk" ? "c" : ""}">${c.lbl}</th>`).join("")}${cfg.nuevo || cfg.borrar ? "<th></th>" : ""}</tr></thead><tbody>`;
+      let h = `<table class="ed"><thead><tr>${cols.map(c => `<th class="${c.calc || c.t === "num" || c.t === "int" ? "r" : c.t === "chk" ? "c" : ""}">${c.todos ? `<label class="todos" title="Marcar o desmarcar todos">${c.lbl}<input type="checkbox" data-todos="${c.k}" aria-label="${esc(c.lbl)}: todos"></label>` : c.lbl}</th>`).join("")}${cfg.nuevo || cfg.borrar ? "<th></th>" : ""}</tr></thead><tbody>`;
       if (!idx.length) h += `<tr><td colspan="${cols.length + 1}" class="muted" style="padding:10px 5px">${cfg.vacio || "Sin renglones."}</td></tr>`;
       idx.forEach(i => {
         const r = rs[i];
@@ -155,6 +156,12 @@
         $$("td[data-c]", tr).forEach(td => { td.textContent = cfg.cols[+td.dataset.c].calc(rs[i], i); });
         if (cfg.rowCls) tr.className = cfg.rowCls(rs[i]);
       });
+      // Tilde "todos" del encabezado: marcado si están todos, a medias si hay algunos
+      $$("input[data-todos]", t.el).forEach(ch => {
+        const c = cfg.cols.find(x => x.k === ch.dataset.todos), idx = visibles().filter(i => !c.todosSi || c.todosSi(rs[i]));
+        const n = idx.filter(i => rs[i][c.k]).length;
+        ch.checked = idx.length > 0 && n === idx.length; ch.indeterminate = n > 0 && n < idx.length; ch.disabled = !idx.length;
+      });
       $$("td[data-tot]", t.el).forEach(td => { const c = cfg.cols[+td.dataset.tot]; td.textContent = fmt(c.tot(visibles(), rs), c.totD != null ? c.totD : c.d); });
     };
     t.el.addEventListener("input", e => {
@@ -167,6 +174,11 @@
       cambio();
     });
     t.el.addEventListener("change", e => {
+      if (e.target.dataset.todos) {
+        const c = cfg.cols.find(x => x.k === e.target.dataset.todos), v = e.target.checked, rs = rows();
+        visibles().filter(i => !c.todosSi || c.todosSi(rs[i])).forEach(i => { if (v) rs[i][c.k] = true; else delete rs[i][c.k]; if (c.alCambiar) c.alCambiar(rs[i], v); });
+        t.render(); cambio(); return;
+      }
       const el = e.target, k = el.dataset.k; if (!k || !(el.type === "checkbox" || el.tagName === "SELECT")) return;
       const i = +el.closest("tr").dataset.i, c = cfg.cols.find(x => x.k === k), r = rows()[i];
       const v = el.type === "checkbox" ? el.checked : el.value;
@@ -213,7 +225,7 @@
       { lbl: "Descripción", k: "desc", edit: r => !!r.manual },
       { lbl: "Holistor", k: "orig", t: "num", edit: r => !!r.manual, tot: sumIdx(r => r.orig) },
       { lbl: "A tomar", k: "imp", t: "num", ph: r => fmt(r.orig) },
-      { lbl: "Anualizar", k: "anual", t: "chk", alCambiar: (r, v) => { r.anual = !!v; if (C.rubros && r.cod) { C.anual = C.anual || {}; C.anual[r.cod] = !!v; } } },
+      { lbl: "Anualizar", k: "anual", t: "chk", todos: true, todosSi: r => r.flag !== "cbu", edit: r => r.flag !== "cbu", alCambiar: (r, v) => { r.anual = !!v; if (C.rubros && r.cod) { C.anual = C.anual || {}; C.anual[r.cod] = !!v; } } },
       { lbl: "Rubro", k: "rubro", t: "sel", opts: r => r.flag === "cbu" ? [["", "Bien de uso (no es gasto)"]] : RUBROS, alCambiar: (r, v) => { if (r.cod) { C.rubros = C.rubros || {}; C.rubros[r.cod] = v; } } },
       { lbl: "Incluir", k: "incl", t: "chk", alCambiar: (r, v) => { r.incl = !!v; } },
       { lbl: "Computado", calc: (r, i) => r.flag === "cbu" ? "→ Bienes de uso" : r.rubro === "nodeduc" ? "No deducible" : fmt(vHol(i)), tot: sumIdx((r, i) => r.rubro === "nodeduc" ? 0 : vHol(i)) }
