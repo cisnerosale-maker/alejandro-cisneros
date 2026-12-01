@@ -195,6 +195,10 @@
     }
 
     /* ---------- Tercera categoría ---------- */
+    /* Costo de lo vendido: EI + compras y gastos de producción (incluye el ajuste de arrendamientos) − EF */
+    R.cmv = { ei: ex.tot.EI, compras: r2(porRubro.costo || 0), arr: r2(R.arr.ajuste), ef: ex.tot.EF };
+    R.cmv.total = r2(R.cmv.ei + R.cmv.compras + R.cmv.arr - R.cmv.ef);
+    R.cmv.bruto = r2(R.ventas - R.cmv.total);
     R.tercera = r2(R.ventas - R.egresosHol - R.gastosDic - R.otrosGastos + ex.tot.variacion - R.arr.ajuste - R.bu.amortTotal + R.bu.resultadoVentas + R.axi.total);
     R.hayTercera = !!perfil.explotacion;
     if (!R.hayTercera) R.tercera = 0;
@@ -305,12 +309,17 @@
     if (R.hayTercera) {
       rows.push(["Tercera categoría", null, "sub"]);
       rows.push(["Ingresos", R.ventas]);
-      if (R.exist.tot.EI || R.exist.tot.EF) { rows.push(["(+) Existencia final", R.exist.tot.EF]); rows.push(["(−) Existencia inicial", neg(R.exist.tot.EI)]); }
-      rows.push(["(−) " + P.rubros.costo, neg(pr.costo)]);
+      // Costo de lo vendido: el detalle va con estilo "det" (informativo, no suma) y el total resta
+      const m = R.cmv;
+      rows.push(["Existencia inicial", m.ei, "det"]);
+      rows.push(["(+) " + P.rubros.costo, m.compras, "det"]);
+      if (m.arr) rows.push(["(±) Ajuste de arrendamientos (devengado)", m.arr, "det"]);
+      rows.push(["(−) Existencia final", neg(m.ef), "det"]);
+      rows.push(["(−) Costo de lo vendido", neg(m.total)]);
+      rows.push(["Resultado bruto", m.bruto, "sub"]);
       ["comerc", "admin", "financ"].forEach(k => { if (pr[k]) rows.push(["(−) " + P.rubros[k], neg(pr[k])]); });
       if (R.gastosDic) rows.push(["(−) Gastos de diciembre", neg(R.gastosDic)]);
       if (R.otrosGastos) rows.push(["(−) Otros gastos no registrados", neg(R.otrosGastos)]);
-      if (R.arr.ajuste) rows.push(["(±) Ajuste de arrendamientos (devengado)", -R.arr.ajuste]);
       if (R.bu.amortTotal) rows.push(["(−) Amortizaciones", neg(R.bu.amortTotal)]);
       if (R.bu.resultadoVentas) rows.push(["(±) Resultado venta de bienes de uso", R.bu.resultadoVentas]);
       if (R.axi.aplica) rows.push(["(±) Ajuste por inflación", R.axi.total]);

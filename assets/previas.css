@@ -83,3 +83,6 @@ dialog .btns { justify-content: flex-end; }
   .barra, .subtabs, .res .piz, .add, .del, .lock { display: none !important; }
   .lay { grid-template-columns: 1fr; }
 }
+
+.cmv { color: var(--muted); font-size: 12.5px; }
+table.det tr.det td:first-child { padding-left: 22px; }

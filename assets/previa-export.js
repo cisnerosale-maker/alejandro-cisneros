@@ -32,7 +32,7 @@
   function secciones(c, R, P) {
     const S = [], p = c.perfil || {}, per = +c.periodo || P.periodo;
     const cuadro = PREVIA.cuadro(c, R, P);
-    S.push({ titulo: "Determinación del impuesto " + per, cols: [["Concepto", 140], ["Importe", 42, 1]], filas: cuadro.map(([t, v, k]) => ({ c: [t, v], b: !!k })) });
+    S.push({ titulo: "Determinación del impuesto " + per, cols: [["Concepto", 140], ["Importe", 42, 1]], filas: cuadro.map(([t, v, k]) => k === "det" ? { c: ["      " + t, v], g: true } : { c: [t, v], b: !!k }) });
     S.push({ titulo: "Alícuotas", cols: [["Concepto", 140], ["", 42, 1]], filas: [
       { c: ["Tramo de la escala", R.tramo ? "fijo $ " + fmt(R.tramo[2]) + " + " + R.tramo[3] + " %" : "-"] },
       { c: ["Alícuota marginal", R.alicMarginal + " %"] }, { c: ["Alícuota efectiva (impuesto / ganancia sujeta)", pct(R.alicEfectiva)] }, { c: ["Impuesto / ganancia neta", pct(R.alicSobreGN)] }] });

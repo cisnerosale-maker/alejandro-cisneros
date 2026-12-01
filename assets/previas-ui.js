@@ -398,7 +398,12 @@
     if (p.tipo === "agro" && p.agricola) { filas.push(["Granos", t.granosEI, t.granosEF, ql(R.exist.cantidades.granos, P0.granos, "qq", 2)]); filas.push(["Sementeras", t.semEI, t.semEF, ql(R.exist.cantidades.sementeras, P0.sementeras, "ha", 2)]); }
     if (p.tipo === "agro" && p.ganadera) filas.push(["Hacienda", t.hacEI, t.hacEF, ql(R.exist.cantidades.hacienda, P0.hacienda.cats, "cab.", 0)]);
     if (p.tipo === "comercial" || t.merEI || t.merEF) filas.push(["Mercaderías", t.merEI, t.merEF, ""]);
-    $("#exRes").innerHTML = `<table class="ed"><thead><tr><th>Rubro</th><th class="r">Inicial</th><th class="r">Final</th><th class="r">Variación</th><th>Cantidades (inicio → cierre)</th></tr></thead><tbody>${filas.map(f => `<tr><td>${f[0]}</td><td class="v">${fmt(f[1])}</td><td class="v">${fmt(f[2])}</td><td class="v">${fmt(f[2] - f[1])}</td><td class="muted" style="font-size:12px">${f[3]}</td></tr>`).join("")}</tbody><tfoot><tr class="tot"><td>Total</td><td class="v">${fmt(t.EI)}</td><td class="v">${fmt(t.EF)}</td><td class="v">${fmt(t.variacion)}</td><td></td></tr></tfoot></table>`;
+    $("#exRes").innerHTML = `<table class="ed"><thead><tr><th>Rubro</th><th class="r">Inicial</th><th class="r">Final</th><th class="r">Variación</th><th>Cantidades (inicio → cierre)</th></tr></thead><tbody>${filas.map(f => `<tr><td>${f[0]}</td><td class="v">${fmt(f[1])}</td><td class="v">${fmt(f[2])}</td><td class="v">${fmt(f[2] - f[1])}</td><td class="muted" style="font-size:12px">${f[3]}</td></tr>`).join("")}</tbody><tfoot><tr class="tot"><td>Total</td><td class="v">${fmt(t.EI)}</td><td class="v">${fmt(t.EF)}</td><td class="v">${fmt(t.variacion)}</td><td></td></tr></tfoot></table>` +
+      `<h3 class="sub" style="margin-top:14px">Costo de lo vendido</h3>` + det([
+        ["Existencia inicial", fmt(R.cmv.ei)], ["(+) " + P0.rubros.costo, fmt(R.cmv.compras)],
+        R.cmv.arr ? ["(±) Ajuste de arrendamientos (devengado)", fmt(R.cmv.arr)] : "-",
+        ["(−) Existencia final", neg(R.cmv.ef)], ["Costo de lo vendido", fmt(R.cmv.total), "tot"],
+        ["Ingresos", fmt(R.ventas)], ["Resultado bruto", fmt(R.cmv.bruto), "sub"]]);
     // Arrendamientos
     const A = R.arr, sojaHoy = HOY && HOY.precios && HOY.precios.soja;
     $("#aPre").placeholder = fmt(sojaHoy || pz.soja);
@@ -449,7 +454,7 @@
     pintarLiquidacion(); pintarResumen();
   }
   function pintarLiquidacion() {
-    const rows = PREVIA.cuadro(C, R, P0).map(([t, v, k]) => [k ? "<b>" + esc(t) + "</b>" : esc(t), v == null ? "" : fmt(v), k]);
+    const rows = PREVIA.cuadro(C, R, P0).map(([t, v, k]) => k === "det" ? [`<span class="cmv">${esc(t)}</span>`, `<span class="cmv">${v == null ? "" : fmt(v)}</span>`, "det"] : [k ? "<b>" + esc(t) + "</b>" : esc(t), v == null ? "" : fmt(v), k]);
     const it = rows.pop();
     rows.push([it[0] + (R.tramo ? ` <span class="muted">(fijo $ ${fmt(R.tramo[2])} + ${R.tramo[3]} % s/ excedente de $ ${fmt(R.tramo[4])})</span>` : ""), it[1], it[2]]);
     rows.push(["Alícuota marginal", R.alicMarginal + " %"]);
