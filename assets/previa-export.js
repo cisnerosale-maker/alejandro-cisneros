@@ -52,7 +52,7 @@
     if (R.hayTercera) {
       const h = c.hol || {}, ren = R.hol.renglones;
       const info = h.archivo ? "Holistor: " + (h.empresa || "") + " · " + dmy(h.desde) + " al " + dmy(h.hasta) + " (" + h.meses + " meses)" : "Sin archivo de Holistor";
-      const fila = r => ({ c: [r.cod, r.desc, r.orig, r.flag === "cbu" || r.flag === "vbu" ? "Bienes de uso" : r.sec === "egr" ? (P.rubros[r.rubro] || "") + (r.anualizado ? " · anualizado x" + fmt(R.hol.factor, 4) : "") : (r.incl === false ? "No incluido" : ""), r.flag ? 0 : r.rubro === "nodeduc" ? 0 : r.valor], g: r.incl === false || !!r.flag });
+      const fila = r => ({ c: [r.cod, r.desc, r.orig, r.flag === "cbu" || r.flag === "vbu" ? "Bienes de uso" : r.sec === "egr" ? (P.rubros[r.rubro] || "") + (r.anualizado ? " · anualizado ÷" + R.hol.anDato + " ×" + (R.hol.anDato + R.hol.anExtra) : "") : (r.incl === false ? "No incluido" : ""), r.flag ? 0 : r.rubro === "nodeduc" ? 0 : r.valor], g: r.incl === false || !!r.flag });
       S.push({ titulo: "Ingresos de la explotación", nota: info, cols: [["Cód.", 14], ["Descripción", 62], ["Holistor", 32, 1], ["Tratamiento", 42, 1], ["Computado", 32, 1]],
         filas: ren.filter(r => r.sec === "ing").map(fila).concat((c.otrosIngresos || []).map(x => ({ c: ["", x.desc || "Otro ingreso", null, "Manual", n(x.imp)] }))).concat([{ c: ["", "Total ingresos", null, "", R.ventas], b: true }]) });
       S.push({ titulo: "Compras y gastos", cols: [["Cód.", 14], ["Descripción", 62], ["Holistor", 32, 1], ["Rubro", 42, 1], ["Computado", 32, 1]],

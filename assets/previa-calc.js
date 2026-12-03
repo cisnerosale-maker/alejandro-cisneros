@@ -40,14 +40,16 @@
     /* ---------- Holistor ---------- */
     const h = c.hol || { renglones: [] };
     const meses = n(h.meses) || 12;
-    const factor = 12 / meses;
+    const anDato = Math.round(n(c.anualDato)) > 0 ? Math.round(n(c.anualDato)) : 10;
+    const anExtra = [1, 2, 3].includes(Math.round(n(c.anualExtra))) ? Math.round(n(c.anualExtra)) : 2;
+    const factor = (anDato + anExtra) / anDato;
     const ren = (h.renglones || []).map(x => {
       const base = x.imp != null && x.imp !== "" ? n(x.imp) : n(x.orig);
       const anual = x.sec === "egr" && x.anual;
       const valor = x.incl === false ? 0 : (anual ? base * factor : base);
       return Object.assign({}, x, { base, valor: r2(valor), anualizado: anual });
     });
-    R.hol = { renglones: ren, factor, meses };
+    R.hol = { renglones: ren, factor, meses, anDato, anExtra };
     const ing = ren.filter(x => x.sec === "ing");
     const egr = ren.filter(x => x.sec === "egr");
     R.ingresosHol = r2(sum(ing, x => x.valor));

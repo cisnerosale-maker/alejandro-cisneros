@@ -71,11 +71,12 @@
 
   /* ---------------- Campos simples (data-f) ---------------- */
   const DEF_TRUE = new Set(["perfil.trabajaPersonalmente", "anticiposIPC"]);
+  const DEF_VAL = { anualDato: 10, anualExtra: 2 };
   function modoBu() { const b = C.bu || {}; return b.modoAnt || ((b.anteriores || []).length && b.totalAnt == null ? "detalle" : "total"); }
   function modoArr() { const a = C.arr || {}; return a.modo || ((a.contratos || []).length ? "detalle" : "simple"); }
   function pintarCampos(raiz) {
     $$("[data-f]", raiz).forEach(el => {
-      const p = el.dataset.f, v = get(C, p);
+      const p = el.dataset.f, g = get(C, p), v = (g == null || g === "") && p in DEF_VAL ? DEF_VAL[p] : g;
       if (el.type === "checkbox") el.checked = v == null ? DEF_TRUE.has(p) : !!v;
       else if (el.type === "radio") el.checked = (p === "arr.modo" ? modoArr() : p === "bu.modoAnt" ? modoBu() : v) === el.value;
       else if (el.tagName === "SELECT") el.value = v == null ? el.options[0].value : String(v);
@@ -390,6 +391,9 @@
   const det = (rows) => `<table class="det"><tbody>${rows.map(r => r === "-" ? "" : `<tr class="${r[2] || ""}"><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</tbody></table>`;
   const neg = v => v ? fmt(-v) : fmt(0);
   function pintarResultados() {
+    // Anualización de gastos
+    const H = R.hol, at = $("#anualTxt");
+    if (at) at.innerHTML = `÷ ${H.anDato} × ${H.anDato + H.anExtra} = <b>× ${fmt(H.factor, 4)}</b>` + (C.hol && C.hol.archivo && C.hol.meses && C.hol.meses !== H.anDato ? ` · <span style="color:var(--warn)">el archivo de Holistor tiene ${C.hol.meses} meses</span>` : "");
     const p = C.perfil || {}, pz = R.exist.pizarra;
     // Precios de existencias
     Object.keys(P0.granos).forEach(k => {
@@ -541,7 +545,7 @@
   }));
   function holInfo() {
     const h = C.hol || {};
-    $("#holInfo").innerHTML = h.archivo ? `Archivo: <b>${esc(h.archivo)}</b> · ${esc(h.empresa || "")} · período ${dmy(h.desde)} al ${dmy(h.hasta)} (${h.meses} meses; anualizar = × ${fmt(12 / (h.meses || 12), 4)})${h.importado ? " · importado el " + new Date(h.importado).toLocaleDateString("es-AR") : ""}` : "";
+    $("#holInfo").innerHTML = h.archivo ? `Archivo: <b>${esc(h.archivo)}</b> · ${esc(h.empresa || "")} · período ${dmy(h.desde)} al ${dmy(h.hasta)} (${h.meses} meses)${h.importado ? " · importado el " + new Date(h.importado).toLocaleDateString("es-AR") : ""}` : "";
   }
   async function importarHolistor(file) {
     try {

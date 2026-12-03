@@ -131,7 +131,12 @@
             <label class="add" style="cursor:pointer">Elegir archivo<input type="file" id="fileHol" accept=".xls,.xlsx" hidden></label>
           </div>
           <p class="nota" id="holInfo"></p>
-          <p class="nota">Si un renglón está mal, corregí el importe en “A tomar”. <b>Anualizar</b> multiplica el gasto por 12 / meses del archivo. Las compras y ventas de bienes de uso no se toman acá: van a la pestaña Bienes de uso.</p>
+          <div class="fields cols3">
+            <div class="field"><label for="anDato">Meses que incluye el dato</label><input type="text" id="anDato" style="max-width:120px;text-align:right" data-f="anualDato" data-t="int" inputmode="numeric"></div>
+            <div class="field"><label for="anExtra">Meses a anualizar</label><select id="anExtra" style="max-width:140px" data-f="anualExtra" data-t="int"><option value="1">1 mes</option><option value="2">2 meses</option><option value="3">3 meses</option></select></div>
+            <div class="field"><span class="lbl">Factor de anualización</span><small id="anualTxt"></small></div>
+          </div>
+          <p class="nota">Si un renglón está mal, corregí el importe en “A tomar”. <b>Anualizar</b> divide el gasto por los meses que incluye el dato y lo multiplica por esos meses más los meses a anualizar (ej.: 10 meses + 2 → ÷ 10 × 12). Las compras y ventas de bienes de uso no se toman acá: van a la pestaña Bienes de uso.</p>
         </div>
         <div class="panel">
           <h2>Ingresos</h2>
