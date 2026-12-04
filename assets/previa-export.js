@@ -19,7 +19,12 @@
   const dmy = s => s ? String(s).split("-").reverse().join("/") : "";
   const txt = s => String(s == null ? "" : s).replace(/[−–—]/g, "-").replace(/[“”]/g, '"').replace(/…/g, "...").replace(/→/g, "->").replace(/±/g, "+/-");
   const n = v => +v || 0;
-  const nombreArch = (c, ext) => (["Previa Ganancias " + (c.periodo || ""), c.nombre, c.cuit].filter(Boolean).join(" - ").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120)) + "." + ext;
+  const MES2 = m => String(m || 12).padStart(2, "0");
+  const esPJ = c => c.tipo === "pj";
+  const perTxt = c => esPJ(c) ? "cierre " + MES2(c.cierreMes) + "/" + (c.periodo || "") : String(c.periodo || "");
+  const mesK = k => k ? k.slice(5) + "/" + k.slice(0, 4) : "";
+  const pc = v => fmt(v, v % 1 ? 1 : 0);
+  const nombreArch = (c, ext) => ([(esPJ(c) ? "Previa Ganancias PJ " + (c.periodo || "") + "-" + MES2(c.cierreMes) : "Previa Ganancias " + (c.periodo || "")), c.nombre, c.cuit].filter(Boolean).join(" - ").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120)) + "." + ext;
   async function logo() {
     try { const r = await fetch("assets/logo.jpg"); if (!r.ok) return null; const b = await r.blob(); return await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => ok(null); fr.readAsDataURL(b); }); } catch (e) { return null; }
   }
@@ -30,23 +35,27 @@
 
   /* Datos comunes a PDF y Excel: cada sección es { titulo, cols, filas } (números sin formatear) */
   function secciones(c, R, P) {
-    const S = [], p = c.perfil || {}, per = +c.periodo || P.periodo;
+    const pj = esPJ(c), S = [], p = pj ? {} : (c.perfil || {}), per = +c.periodo || P.periodo, EJ = R.ejercicio;
     const cuadro = PREVIA.cuadro(c, R, P);
-    S.push({ titulo: "Determinación del impuesto " + per, cols: [["Concepto", 140], ["Importe", 42, 1]], filas: cuadro.map(([t, v, k]) => k === "det" ? { c: ["      " + t, v], g: true } : { c: [t, v], b: !!k }) });
+    S.push({ titulo: "Determinación del impuesto " + (pj ? "· ejercicio " + mesK(EJ.inicio) + " a " + mesK(EJ.cierre) : per), cols: [["Concepto", 140], ["Importe", 42, 1]], filas: cuadro.map(([t, v, k]) => k === "det" ? { c: ["      " + t, v], g: true } : { c: [t, v], b: !!k }) });
     S.push({ titulo: "Alícuotas", cols: [["Concepto", 140], ["", 42, 1]], filas: [
-      { c: ["Tramo de la escala", R.tramo ? "fijo $ " + fmt(R.tramo[2]) + " + " + R.tramo[3] + " %" : "-"] },
-      { c: ["Alícuota marginal", R.alicMarginal + " %"] }, { c: ["Alícuota efectiva (impuesto / ganancia sujeta)", pct(R.alicEfectiva)] }, { c: ["Impuesto / ganancia neta", pct(R.alicSobreGN)] }] });
+      pj && R.escalaPJ ? { c: ["Escala art. 73: ejercicios iniciados desde el 01/01/" + R.escalaPJ.anio + " (alícuotas " + R.escalaPJ.alic.map(pc).join(" / ") + " %)", ""] } : null,
+      { c: ["Tramo de la escala", R.tramo ? "fijo $ " + fmt(R.tramo[2]) + " + " + pc(R.tramo[3]) + " %" : "-"] },
+      { c: ["Alícuota marginal", pc(R.alicMarginal) + " %"] }, { c: ["Alícuota efectiva (impuesto / ganancia sujeta)", pct(R.alicEfectiva)] }, { c: ["Impuesto / ganancia neta", pct(R.alicSobreGN)] }].filter(Boolean) });
     const pg = R.pagos;
     S.push({ titulo: "Pagos a cuenta y saldo", cols: [["Concepto", 140], ["Importe", 42, 1]], filas: [
       { c: ["Impuesto determinado", R.impuesto] }, { c: ["(-) Anticipos", -pg.anticipos] }, { c: ["(-) Retenciones", -pg.retenciones] }, { c: ["(-) Percepciones", -pg.percepciones] },
       { c: ["(-) Pago a cuenta impuesto combustibles", -pg.combustibles] }, { c: ["(-) Impuesto a los débitos y créditos", -pg.idcb] }, { c: ["(-) Otros pagos a cuenta", -pg.otros] }].filter(f => f.c[1] !== 0 || f.c[0] === "Impuesto determinado").concat([
       { c: [R.saldo >= 0 ? "Saldo a pagar" : "Saldo a favor", Math.abs(R.saldo)], b: true }]) });
     const A = R.anticipos;
-    S.push({ titulo: "Anticipos " + (per + 1), cols: [["Concepto", 140], ["Importe", 42, 1]], filas: [
+    if (pj) S.push({ titulo: "Anticipos del ejercicio que cierra en " + MES2(EJ.mesCierre) + "/" + (per + 1), cols: [["Concepto", 140], ["Importe", 42, 1]], filas: [
+      { c: ["Impuesto determinado - retenciones, percepciones y pagos a cuenta", A.base], b: true },
+      { c: [A.cantidad + " anticipos del " + fmt(A.pct) + " % (cada uno)", A.cuota] }, { c: ["Total anticipos", A.total], b: true }] });
+    else S.push({ titulo: "Anticipos " + (per + 1), cols: [["Concepto", 140], ["Importe", 42, 1]], filas: [
       { c: ["Impuesto determinado - retenciones, percepciones y pagos a cuenta", A.baseSinAct] },
       A.actualizar ? { c: ["Actualización IPC (variación julio a diciembre " + per + ")", fmt(A.kIPC, 4)] } : null,
       { c: ["Base de anticipos", A.base], b: true }, { c: [A.cantidad + " anticipos del " + A.pct + " % (cada uno)", A.cuota] }, { c: ["Total anticipos", A.total], b: true }].filter(Boolean) });
-    S.push({ titulo: "Comparativo", cols: [["Concepto", 62], [String(per - 1), 30, 1], [per + " (previa)", 32, 1], ["Diferencia", 32, 1], ["Var. %", 26, 1]], filas: R.comparativo.map(f => ({ c: [f.nombre, f.ant || null, f.act, f.ant ? f.dif : null, f.pct == null ? "-" : fmt(f.pct * 100, 1) + " %"] }))
+    S.push({ titulo: "Comparativo", cols: [["Concepto", 62], [pj ? MES2(EJ.mesCierre) + "/" + (per - 1) : String(per - 1), 30, 1], [(pj ? MES2(EJ.mesCierre) + "/" + per : per) + " (previa)", 32, 1], ["Diferencia", 32, 1], ["Var. %", 26, 1]], filas: R.comparativo.map(f => ({ c: [f.nombre, f.ant || null, f.act, f.ant ? f.dif : null, f.pct == null ? "-" : fmt(f.pct * 100, 1) + " %"] }))
       .concat([{ c: ["Alícuota efectiva", R.alicEfectivaAnt == null ? "-" : pct(R.alicEfectivaAnt), pct(R.alicEfectiva), "", ""] }]) });
 
     if (R.hayTercera) {
@@ -57,7 +66,7 @@
         filas: ren.filter(r => r.sec === "ing").map(fila).concat((c.otrosIngresos || []).map(x => ({ c: ["", x.desc || "Otro ingreso", null, "Manual", n(x.imp)] }))).concat([{ c: ["", "Total ingresos", null, "", R.ventas], b: true }]) });
       S.push({ titulo: "Compras y gastos", cols: [["Cód.", 14], ["Descripción", 62], ["Holistor", 32, 1], ["Rubro", 42, 1], ["Computado", 32, 1]],
         filas: ren.filter(r => r.sec === "egr").map(fila)
-          .concat((c.gastosDic || []).map(x => ({ c: ["DIC", x.desc || "Gasto de diciembre", null, "Gastos de diciembre", n(x.imp)] })))
+          .concat((c.gastosDic || []).map(x => ({ c: ["MES", x.desc || "Gasto del último mes", null, "Gastos de " + PREVIA.MESES[EJ.mesCierre - 1], n(x.imp)] })))
           .concat((c.otrosGastos || []).map(x => ({ c: ["OTR", x.desc || "Otro gasto", null, "Otros gastos no registrados", n(x.imp)] })))
           .concat([{ c: ["", "Total compras y gastos", null, "", R.egresosHol + R.gastosDic + R.otrosGastos], b: true }]) });
     }
@@ -110,7 +119,7 @@
       f.push({ c: ["", "Total amortizaciones", "", "", "", RB.amortTotal], b: true });
       (B.ventas || []).forEach((x, i) => f.push({ c: ["Venta " + (x.mes ? x.mes.split("-").reverse().join("/") : ""), (x.desc || "") + (x.reemplazo ? " (reemplazo)" : ""), n(x.precio), fmt(RB.ventas[i].coef, 4), RB.ventas[i].residual, RB.ventas[i].computa] }));
       if ((B.ventas || []).length) f.push({ c: ["", "Resultado computable de ventas", "", "", "", RB.resultadoVentas], b: true });
-      S.push({ titulo: "Bienes de uso", nota: "Amortización anterior x IPC dic a dic; altas desde el mes de compra." + (R.ipc.estimados.length ? " IPC de " + R.ipc.estimados.join(" y ") + " estimado al " + fmt(R.ipc.prom * 100, 2) + " % mensual (promedio 12 meses)." : ""),
+      S.push({ titulo: "Bienes de uso", nota: "Amortización anterior x IPC " + mesK(EJ.cierreAnt) + " a " + mesK(EJ.cierre) + "; altas desde el mes de compra." + (R.ipc.estimados.length ? " IPC de " + R.ipc.estimados.join(" y ") + " estimado al " + fmt(R.ipc.prom * 100, 2) + " % mensual (promedio 12 meses)." : ""),
         cols: [["", 22], ["Bien", 58], ["Importe base", 30, 1], ["Coef.", 16, 1], ["Residual act.", 26, 1], ["Computa", 30, 1]], filas: f });
     }
     if (R.axi.aplica) {
@@ -118,13 +127,19 @@
       S.push({ titulo: "Ajuste por inflación", cols: [["Concepto", 140], ["Importe", 42, 1]], filas: [
         { c: ["Activo total - no computable", n(a.activo) - n(a.activoNC)] }, { c: ["Pasivo total - no computable", n(a.pasivo) - n(a.pasivoNC)] },
         { c: ["Patrimonio neto computable al inicio", X.pn] }, { c: ["Coeficiente del ejercicio", fmt(R.ipc.coefAnual, 4)] },
-        { c: ["Ajuste estático", X.estatico] }, { c: ["Dinámico: compras de bienes de uso", X.dinamicoBU] }, { c: ["Dinámico: consumo / retiros (coef. medio " + fmt(X.factorRetiros, 4) + ")", X.dinamicoRetiros] },
+        { c: ["Ajuste estático", X.estatico] }, { c: ["Dinámico: compras de bienes de uso", X.dinamicoBU] }, { c: ["Dinámico: " + (pj ? "retiros / dividendos" : "consumo / retiros") + " (coef. medio " + fmt(X.factorRetiros, 4) + ")", X.dinamicoRetiros] },
         { c: ["Ajuste por inflación", X.total], b: true }] });
     }
     if (p.alquileres && (c.primera || []).length) S.push({ titulo: "Primera categoría", cols: [["Inmueble", 70], ["Tipo", 30], ["Cobrado", 28, 1], ["Gastos", 26, 1], ["Neto", 28, 1]],
       filas: c.primera.map((x, i) => ({ c: [x.desc || "", (x.tipo === "alquiler" ? "Alquiler" : "Arrendamiento") + (x.presunto ? " · 5 % presunto" : ""), n(x.imp), R.primeraDet[i].gastos, R.primeraDet[i].neto] })).concat([{ c: ["Total", "", "", "", R.primera], b: true }]) });
     if (p.cuarta && (c.cuarta || []).length) S.push({ titulo: "Cuarta categoría", cols: [["Empleador / caja", 70], ["Tipo", 30], ["Bruto", 28, 1], ["Aportes", 26, 1], ["Neto", 28, 1]],
       filas: c.cuarta.map((x, i) => ({ c: [x.desc || "", x.tipo === "sueldo" ? "Sueldo" : "Jubilación", n(x.imp), n(x.aportes), R.cuartaDet[i].neto] })).concat([{ c: ["Total", "", "", "", R.cuarta], b: true }]) });
+    if (pj) {
+      S.push({ titulo: "Quebrantos y donaciones", cols: [["Concepto", 140], ["Importe", 42, 1]], filas: [
+        { c: ["Quebrantos de ejercicios anteriores computados", R.quebrantos] },
+        { c: ["Donaciones pagadas", R.dedGen[0] ? R.dedGen[0].pagado : 0] }, { c: ["Donaciones computables (tope 5 % de la ganancia neta)", R.dedGenTotal] }] });
+      return S;
+    }
     S.push({ titulo: "Deducciones generales", cols: [["Concepto", 86], ["Pagado", 32, 1], ["Computable", 32, 1], ["Tope", 32, 1]],
       filas: R.dedGen.filter(x => x.pagado).map(x => ({ c: [x.nombre, x.pagado, x.comp, x.nota] })).concat([{ c: ["Total", "", R.dedGenTotal, ""], b: true }]) });
     S.push({ titulo: "Deducciones personales", cols: [["Concepto", 140], ["Importe", 42, 1]], filas: R.dedPers.map(x => ({ c: [x.nombre, x.imp] })).concat(R.quebrantos ? [{ c: ["Quebrantos de años anteriores computados", R.quebrantos] }] : []).concat([{ c: ["Total", R.dedPersTotal], b: true }]) });
@@ -141,9 +156,9 @@
     const cab = () => {
       y = 10; if (img) doc.addImage(img, "JPEG", L, y, 45, 16);
       doc.setTextColor(...BRAND); doc.setFont("helvetica", "bold"); doc.setFontSize(12.5);
-      doc.text("PREVIA DE GANANCIAS " + (c.periodo || ""), RR, y + 5.5, { align: "right" });
+      doc.text(esPJ(c) ? "PREVIA GANANCIAS PJ · CIERRE " + MES2(c.cierreMes) + "/" + (c.periodo || "") : "PREVIA DE GANANCIAS " + (c.periodo || ""), RR, y + 5.5, { align: "right" });
       doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...MUTED);
-      doc.text(txt((c.nombre || "") + (c.cuit ? " · CUIT " + c.cuit : "")), RR, y + 10.5, { align: "right" });
+      doc.text(txt((c.nombre || "") + (esPJ(c) && c.tipoSoc ? " " + c.tipoSoc : "") + (c.cuit ? " · CUIT " + c.cuit : "")), RR, y + 10.5, { align: "right" });
       doc.text("Alejandro O. Cisneros · Contador Público · " + new Date().toLocaleDateString("es-AR"), RR, y + 15, { align: "right" });
       y = 29; doc.setDrawColor(...SKY); doc.setLineWidth(0.7); doc.line(L, y, RR, y); y += 6;
     };
@@ -153,7 +168,7 @@
     // Cuadro destacado
     const caja = (x, w, k, v, fill) => { doc.setFillColor(...fill); doc.roundedRect(x, y, w, 15, 1.5, 1.5, "F"); doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(fill === BRAND ? 255 : MUTED[0], fill === BRAND ? 255 : MUTED[1], fill === BRAND ? 255 : MUTED[2]); doc.text(txt(k).toUpperCase(), x + 3, y + 5); doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(...(fill === BRAND ? [255, 255, 255] : INK)); doc.text("$ " + fmt(v, 0), x + 3, y + 12); };
     const w4 = (W - 9) / 4;
-    caja(L, w4, "Ganancia neta", R.gananciaNeta, MIST); caja(L + w4 + 3, w4, "Ganancia sujeta", R.gsi, MIST);
+    caja(L, w4, esPJ(c) ? "Resultado del ejercicio" : "Ganancia neta", R.gananciaNeta, MIST); caja(L + w4 + 3, w4, "Ganancia sujeta", R.gsi, MIST);
     caja(L + 2 * (w4 + 3), w4, "Impuesto determinado", R.impuesto, BRAND); caja(L + 3 * (w4 + 3), w4, R.saldo >= 0 ? "Saldo a pagar" : "Saldo a favor", Math.abs(R.saldo), MIST);
     y += 22;
     const avisos = R.controles.concat(R.avisos);
@@ -184,7 +199,7 @@
     });
     if (c.notas) { nueva(14); doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(...BRAND); doc.text("NOTAS", L, y); y += 5; doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...INK); doc.splitTextToSize(txt(c.notas), W).forEach(l => { nueva(4.2); doc.text(l, L, y); y += 4.2; }); y += 3; }
     nueva(12); doc.setFont("helvetica", "normal"); doc.setFontSize(7.2); doc.setTextColor(...MUTED);
-    doc.splitTextToSize(txt("Previa con datos parciales: es una estimación, no la declaración jurada. Escala art. 94 y deducciones del período " + P.periodo + " (ARCA); IPC INDEC hasta " + R.ipc.ultimo + (R.ipc.estimados.length ? ", meses siguientes estimados con el promedio mensual de 12 meses (" + fmt(R.ipc.prom * 100, 2) + " %)" : "") + ". Parámetros verificados el " + dmy(P.verificado) + "."), W).forEach(l => { doc.text(l, L, y); y += 3.4; });
+    doc.splitTextToSize(txt("Previa con datos parciales: es una estimación, no la declaración jurada. " + (esPJ(c) && R.escalaPJ ? "Escala art. 73 para ejercicios iniciados desde el 01/01/" + R.escalaPJ.anio + " (ARCA), alícuotas " + R.escalaPJ.alic.map(pc).join(" / ") + " %; anticipos RG 5685/2025;" : "Escala art. 94 y deducciones del período " + P.periodo + " (ARCA);") + " IPC INDEC hasta " + R.ipc.ultimo + (R.ipc.estimados.length ? ", meses siguientes estimados con el promedio mensual de 12 meses (" + fmt(R.ipc.prom * 100, 2) + " %)" : "") + ". Parámetros verificados el " + dmy(P.verificado) + "."), W).forEach(l => { doc.text(l, L, y); y += 3.4; });
     const pags = doc.getNumberOfPages();
     for (let i = 1; i <= pags; i++) {
       doc.setPage(i); doc.setDrawColor(...SKY); doc.setLineWidth(0.7); doc.line(L, 273, RR, 273);
@@ -201,7 +216,7 @@
     const N = v => typeof v === "number" ? { v: Math.round(v * 100) / 100, t: "n", z: "#,##0.00" } : (v == null ? "" : v);
     const wb = X.utils.book_new();
     const hoja = (nombre, secs, extra) => {
-      const aoa = [["Previa de Ganancias " + (c.periodo || "") + " · " + (c.nombre || "") + (c.cuit ? " · CUIT " + c.cuit : "")], ["Alejandro O. Cisneros · Estudio Cisneros · " + new Date().toLocaleDateString("es-AR")], []];
+      const aoa = [["Previa de Ganancias " + (esPJ(c) ? "PJ · " + perTxt(c) + " · " + (c.nombre || "") + (c.tipoSoc ? " " + c.tipoSoc : "") : (c.periodo || "") + " · " + (c.nombre || "")) + (c.cuit ? " · CUIT " + c.cuit : "")], ["Alejandro O. Cisneros · Estudio Cisneros · " + new Date().toLocaleDateString("es-AR")], []];
       (extra || []).forEach(r => aoa.push(r));
       let ancho = [];
       secs.forEach(s => {
@@ -220,7 +235,8 @@
     const t3 = por(["Ingresos de", "Compras y gastos"]); if (t3.length) hoja("Ingresos y gastos", t3);
     const ex = por(["Existencias", "Arrendamientos"]); if (ex.length) hoja("Existencias y arrend.", ex);
     const bu = por(["Bienes de uso", "Ajuste por inflación"]); if (bu.length) hoja("Bienes de uso y AXI", bu);
-    hoja("Rentas y deducciones", por(["Primera", "Cuarta", "Deducciones"]));
+    if (esPJ(c)) hoja("Quebrantos y donaciones", por(["Quebrantos"]));
+    else hoja("Rentas y deducciones", por(["Primera", "Cuarta", "Deducciones"]));
     X.writeFile(wb, nombreArch(c, "xlsx"));
   }
 

@@ -1,4 +1,4 @@
-/* Parámetros del período fiscal 2026 — Ganancias personas humanas.
+/* Parámetros del período fiscal 2026 — Ganancias personas humanas y personas jurídicas.
    Todos los valores se pueden revisar y actualizar acá (o lo hace la tarea programada). Verificados el 28/11/2026. */
 window.PARAM = {
   periodo: 2026,
@@ -37,8 +37,22 @@ window.PARAM = {
   // Anticipos del período siguiente: 5 de 20 %; base actualizada por IPC de julio a diciembre
   anticipos: { cantidad: 5, pct: 20, minimo: 20000 },
 
+  // ---------- Personas jurídicas ----------
+  // Escala art. 73 (ARCA): se elige por el AÑO DE INICIO del ejercicio. tramos = límites de los tramos 1 y 2; alic = % de cada tramo.
+  // Los importes fijos se calculan solos con los límites y las alícuotas (si cambian las alícuotas, se cambian acá o por cliente).
+  escalasPJ: {
+    2025: { tramos: [101679575.26, 1016795752.62], alic: [25, 30, 35] },   // ejercicios iniciados desde el 01/01/2025
+    2026: { tramos: [133514185.74, 1335141857.38], alic: [25, 30, 35] }    // ejercicios iniciados desde el 01/01/2026
+  },
+  // Anticipos de sociedades (RG 5685/2025): 9 anticipos del 11,11 % sobre el impuesto determinado menos retenciones, percepciones y pagos a cuenta
+  anticiposPJ: { cantidad: 9, pct: 11.11 },
+  tiposSoc: ["S.A.", "S.R.L.", "S.A.S.", "Sociedad colectiva", "S.C.S.", "Cooperativa", "Asociación civil", "Fundación", "Fideicomiso", "Otra"],
+
   // IPC INDEC nivel general (base dic-2016 = 100). Noviembre y diciembre se estiman con el promedio de 12 meses.
   ipc: {
+    "2024-12": 7694.01,
+    "2025-01": 7864.13, "2025-02": 8052.98, "2025-03": 8353.32, "2025-04": 8585.61, "2025-05": 8714.49, "2025-06": 8855.57,
+    "2025-07": 9023.97, "2025-08": 9193.24, "2025-09": 9384.06,
     "2025-10": 9603.86, "2025-11": 9841.36, "2025-12": 10121.37,
     "2026-01": 10413.03, "2026-02": 10714.63, "2026-03": 11077.06, "2026-04": 11363.09, "2026-05": 11607.39,
     "2026-06": 11826.41, "2026-07": 12076.39, "2026-08": 12276.77, "2026-09": 12514.15, "2026-10": 12785.93

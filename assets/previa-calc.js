@@ -1,4 +1,4 @@
-/* Previa de Ganancias — motor de cálculo (persona humana). Puro: recibe el cliente y los parámetros, devuelve todo calculado.
+/* Previa de Ganancias — motor de cálculo (persona humana y persona jurídica: c.tipo === "pj"). Puro: recibe el cliente y los parámetros, devuelve todo calculado.
    Se puede probar en Node: require("./previa-calc.js") con globalThis.PARAM cargado. */
 (function (root) {
   "use strict";
@@ -27,15 +27,35 @@
     return { imp: t[2] + (base - t[4]) * t[3] / 100, tramo: t };
   }
 
+  /* Escala art. 73 (personas jurídicas): se elige por el año de inicio del ejercicio; alícuotas propias del cliente si las cargó */
+  function escalaPJ(P, inicio, propias) {
+    const E = P.escalasPJ || {}, anios = Object.keys(E).map(Number).sort((a, b) => a - b);
+    const ai = +String(inicio).slice(0, 4);
+    const anio = anios.filter(a => a <= ai).pop() || anios[0];
+    const e = E[anio], t1 = e.tramos[0], t2 = e.tramos[1];
+    const al = [0, 1, 2].map(i => { const v = propias && propias[i] != null && propias[i] !== "" && isFinite(+propias[i]) ? +propias[i] : e.alic[i]; return v; });
+    const f2 = t1 * al[0] / 100, f3 = f2 + (t2 - t1) * al[1] / 100;
+    return { anio, alic: al, propias: al.some((v, i) => v !== e.alic[i]), alicLey: e.alic.slice(), fuera: ai > anios[anios.length - 1] || ai < anios[0],
+      escala: [[0, t1, 0, al[0], 0], [t1, t2, f2, al[1], t1], [t2, Infinity, f3, al[2], t2]] };
+  }
+
   function calcular(c, P) {
     const R = { avisos: [], controles: [] };
-    const anio = c.periodo || P.periodo;
+    const pj = c.tipo === "pj";
+    const anio = +c.periodo || P.periodo;
     const IPC = serieIPC(P);
     const ipc = k => IPC.s[k];
-    const cierre = ymKey(anio, 12), cierreAnt = ymKey(anio - 1, 12);
+    // Cierre del ejercicio: personas humanas siempre diciembre; personas jurídicas, el mes que se cargue
+    const mc = pj ? Math.min(12, Math.max(1, Math.round(n(c.cierreMes)) || 12)) : 12;
+    const cierre = ymKey(anio, mc), cierreAnt = ymKey(anio - 1, mc);
+    const inicio = mc === 12 ? ymKey(anio, 1) : ymKey(anio - 1, mc + 1);
+    const mesesEj = []; { let y = +inicio.slice(0, 4), m = +inicio.slice(5); for (let i = 0; i < 12; i++) { mesesEj.push(ymKey(y, m)); m++; if (m > 12) { m = 1; y++; } } }
+    R.ejercicio = { pj, mesCierre: mc, cierre, cierreAnt, inicio };
     R.ipc = { prom: IPC.prom, ultimo: IPC.ultimo, coefAnual: ipc(cierre) / ipc(cierreAnt), estimados: Object.keys(IPC.est).filter(k => k <= cierre) };
+    if (!ipc(cierreAnt)) R.controles.push("Falta el IPC de " + cierreAnt + " en los parámetros: los coeficientes no son confiables.");
     const coefDesde = k => ipc(k) ? ipc(cierre) / ipc(k) : 1;
-    const perfil = c.perfil || {};
+    // En personas jurídicas todo es tercera categoría
+    const perfil = pj ? Object.assign({}, c.perfil || {}, { explotacion: true, alquileres: false, cuarta: false, trabajaPersonalmente: false }) : (c.perfil || {});
 
     /* ---------- Holistor ---------- */
     const h = c.hol || { renglones: [] };
@@ -190,7 +210,7 @@
       R.axi.pn = r2(pnComp);
       R.axi.estatico = r2(-pnComp * (coefAnt - 1));
       R.axi.dinamicoBU = r2(sum(B.altas, x => n(x.imp) * (coefDesde(/^\d{4}-\d{2}$/.test(x.mes || "") ? x.mes : cierre) - 1)));
-      let f = 0; for (let m = 1; m <= 12; m++) f += coefDesde(ymKey(anio, m)) - 1; f /= 12;
+      let f = 0; mesesEj.forEach(k => { f += coefDesde(k) - 1; }); f /= 12;
       R.axi.factorRetiros = Math.round(f * 10000) / 10000;
       R.axi.dinamicoRetiros = r2(n(X.retiros) * f);
       R.axi.total = r2(R.axi.estatico + R.axi.dinamicoBU + R.axi.dinamicoRetiros);
@@ -221,6 +241,14 @@
     R.gnDespuesQuebrantos = r2(R.gananciaNeta - R.quebrantos);
     const D = c.dedGen || {};
     const dg = [];
+    if (pj) {
+      // Personas jurídicas: sin deducciones personales; donaciones con tope del 5 % de la ganancia neta
+      const base5pj = Math.max(0, R.gnDespuesQuebrantos);
+      R.base5 = r2(base5pj);
+      dg.push({ k: "donaciones", nombre: "Donaciones", pagado: r2(n(D.donaciones)), comp: r2(Math.max(0, Math.min(n(D.donaciones), base5pj * 0.05))), nota: "Tope 5 % de la ganancia neta" });
+      R.dedGen = dg; R.dedGenTotal = r2(sum(dg, x => x.comp));
+      R.dedPers = []; R.dedPersTotal = 0;
+    } else {
     const add = (k, nombre, pagado, comp, nota) => dg.push({ k, nombre, pagado: r2(pagado), comp: r2(Math.max(0, comp)), nota });
     add("autonomos", "Aportes jubilatorios (autónomos / obra social obligatoria)", n(D.autonomos), n(D.autonomos), "Sin tope");
     add("seguroVida", "Primas de seguro de vida", n(D.seguroVida), Math.min(n(D.seguroVida), P.topeSeguroVida), "Tope $ " + fmtN(P.topeSeguroVida));
@@ -260,9 +288,17 @@
     dp.forEach(x => { x.imp = r2(x.imp); });
     R.dedPers = dp;
     R.dedPersTotal = r2(sum(dp, x => x.imp));
+    }
 
     R.gsi = r2(Math.max(0, R.gnDespuesQuebrantos - R.dedGenTotal - R.dedPersTotal));
-    const e = escala(P, R.gsi);
+    let e;
+    if (pj) {
+      const EP = escalaPJ(P, inicio, c.alicPJ);
+      R.escalaPJ = EP;
+      e = escala({ escala: EP.escala }, R.gsi);
+      if (EP.fuera) R.avisos.push("No hay escala del art. 73 cargada para ejercicios iniciados en " + inicio.slice(0, 4) + ": se usa la de " + EP.anio + ".");
+      if (EP.propias) R.avisos.push("Se usan alícuotas propias para este cliente: " + EP.alic.map(pc).join(" % / ") + " % (las vigentes son " + EP.alicLey.map(pc).join(" / ") + " %).");
+    } else e = escala(P, R.gsi);
     R.impuesto = r2(e.imp);
     R.tramo = e.tramo;
     R.alicMarginal = e.tramo ? e.tramo[3] : 0;
@@ -277,12 +313,19 @@
     if (R.saldo < 0 && (R.pagos.idcb || R.pagos.combustibles)) R.avisos.push("Da saldo a favor y hay pagos a cuenta de impuesto al cheque o combustibles: esos pagos no generan saldo de libre disponibilidad; revisá cuánto es computable.");
 
     /* ---------- Anticipos del período siguiente ---------- */
+    if (pj) {
+      const AP = P.anticiposPJ || { cantidad: 9, pct: 11.11 };
+      const b = Math.max(0, R.impuesto - R.pagos.retenciones - R.pagos.percepciones - R.pagos.combustibles - R.pagos.idcb - R.pagos.otros);
+      R.anticipos = { pj: true, kIPC: 1, actualizar: false, baseSinAct: r2(b), base: r2(b), cantidad: AP.cantidad, pct: AP.pct, cuota: b > 0 ? r2(b * AP.pct / 100) : 0 };
+      R.anticipos.total = r2(R.anticipos.cuota * R.anticipos.cantidad);
+    } else {
     const kAnt = ipc(cierre) / ipc(ymKey(anio, 6));
     const baseSinAct = Math.max(0, R.impuesto - R.pagos.retenciones - R.pagos.percepciones - R.pagos.combustibles - R.pagos.idcb - R.pagos.otros);
     const actualizar = c.anticiposIPC !== false;
     const base = actualizar ? baseSinAct * kAnt : baseSinAct;
     R.anticipos = { kIPC: Math.round(kAnt * 10000) / 10000, actualizar, baseSinAct: r2(baseSinAct), base: r2(base), cantidad: P.anticipos.cantidad, pct: P.anticipos.pct, cuota: base > P.anticipos.minimo ? r2(base * P.anticipos.pct / 100) : 0 };
     R.anticipos.total = r2(R.anticipos.cuota * R.anticipos.cantidad);
+    }
 
     /* ---------- Comparativo ---------- */
     const ca = c.comp || {};
@@ -307,9 +350,10 @@
 
   /* Cuadro de determinación (lo usan la pantalla, el PDF y el Excel): [texto, importe, estilo] */
   function cuadro(c, R, P) {
-    const p = c.perfil || {}, pr = R.porRubro, rows = [], neg = v => -(v || 0);
+    const pj = c.tipo === "pj";
+    const p = pj ? {} : (c.perfil || {}), pr = R.porRubro, rows = [], neg = v => -(v || 0);
     if (R.hayTercera) {
-      rows.push(["Tercera categoría", null, "sub"]);
+      rows.push([pj ? "Estado de resultados impositivo" : "Tercera categoría", null, "sub"]);
       rows.push(["Ingresos", R.ventas]);
       // Costo de lo vendido: el detalle va con estilo "det" (informativo, no suma) y el total resta
       const m = R.cmv;
@@ -320,26 +364,31 @@
       rows.push(["(−) Costo de lo vendido", neg(m.total)]);
       rows.push(["Resultado bruto", m.bruto, "sub"]);
       ["comerc", "admin", "financ"].forEach(k => { if (pr[k]) rows.push(["(−) " + P.rubros[k], neg(pr[k])]); });
-      if (R.gastosDic) rows.push(["(−) Gastos de diciembre", neg(R.gastosDic)]);
+      if (R.gastosDic) rows.push(["(−) Gastos de " + MESES[(R.ejercicio.mesCierre || 12) - 1] + " no registrados", neg(R.gastosDic)]);
       if (R.otrosGastos) rows.push(["(−) Otros gastos no registrados", neg(R.otrosGastos)]);
       if (R.bu.amortTotal) rows.push(["(−) Amortizaciones", neg(R.bu.amortTotal)]);
       if (R.bu.resultadoVentas) rows.push(["(±) Resultado venta de bienes de uso", R.bu.resultadoVentas]);
       if (R.axi.aplica) rows.push(["(±) Ajuste por inflación", R.axi.total]);
-      rows.push(["Resultado de tercera categoría", R.tercera, "sub"]);
+      rows.push([pj ? "Resultado del ejercicio" : "Resultado de tercera categoría", R.tercera, "sub"]);
     }
     if (p.alquileres) rows.push(["Primera categoría (neta)", R.primera]);
     if (p.cuarta) rows.push(["Cuarta categoría (neta de aportes)", R.cuarta]);
     rows.push(["Ganancia neta", R.gananciaNeta, "tot"]);
     if (R.quebrantos) rows.push(["(−) Quebrantos anteriores", neg(R.quebrantos)]);
-    rows.push(["(−) Deducciones generales", neg(R.dedGenTotal)]);
-    rows.push(["(−) Deducciones personales", neg(R.dedPersTotal)]);
+    if (pj) { if (R.dedGenTotal) rows.push(["(−) Donaciones (tope 5 %)", neg(R.dedGenTotal)]); }
+    else {
+      rows.push(["(−) Deducciones generales", neg(R.dedGenTotal)]);
+      rows.push(["(−) Deducciones personales", neg(R.dedPersTotal)]);
+    }
     rows.push(["Ganancia sujeta a impuesto", R.gsi, "tot"]);
     rows.push(["Impuesto determinado", R.impuesto, "tot"]);
     return rows;
   }
 
+  const pc = v => String(v).replace(".", ",");
+  const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
   function fmtN(v, d) { return Number(v || 0).toLocaleString("es-AR", { minimumFractionDigits: d == null ? 2 : d, maximumFractionDigits: d == null ? 2 : d }); }
 
-  root.PREVIA = { calcular, cuadro, escala, serieIPC, r2 };
+  root.PREVIA = { calcular, cuadro, escala, escalaPJ, serieIPC, r2, MESES };
   if (typeof module !== "undefined") module.exports = root.PREVIA;
 })(typeof window !== "undefined" ? window : globalThis);

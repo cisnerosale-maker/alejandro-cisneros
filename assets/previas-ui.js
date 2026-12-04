@@ -2,7 +2,11 @@
 (function () {
   "use strict";
   const P0 = window.PARAM;
-  let D = null, C = null, R = null, HOY = null;
+  let D = null, C = null, R = null, HOY = null, MODO = "ph";
+  const esPJ = () => !!C && C.tipo === "pj";
+  const tipoDe = c => c && c.tipo === "pj" ? "pj" : "ph";
+  const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const mm = m => String(m).padStart(2, "0");
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -31,22 +35,48 @@
 
   /* ---------------- Datos y clientes ---------------- */
   const datosVacios = () => ({ v: 1, clientes: {}, actual: null, config: {} });
-  function clienteNuevo(nombre) {
+  function clienteNuevo(nombre, tipo) {
     const ahora = new Date().toISOString();
-    return {
-      id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), nombre: nombre || "Cliente nuevo", cuit: "", periodo: P0.periodo,
+    const c = {
+      id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), nombre: nombre || (tipo === "pj" ? "Sociedad nueva" : "Cliente nuevo"), cuit: "", periodo: P0.periodo,
       creado: ahora, actualizado: ahora, perfil: { explotacion: true, tipo: "agro", agricola: true, ganadera: false }, rubros: {}, hol: { renglones: [] }
     };
+    if (tipo === "pj") Object.assign(c, { tipo: "pj", cierreMes: 12, tipoSoc: "" });
+    return c;
   }
+  const esNuevo = n => !n || n === "Cliente nuevo" || n === "Sociedad nueva";
   function elegir(id) {
     if (!D.clientes[id]) return;
     D.actual = id; C = D.clientes[id];
-    pintarSelector(); renderTodo();
+    MODO = tipoDe(C); D.ultimo = D.ultimo || {}; D.ultimo[MODO] = id;
+    try { sessionStorage.setItem("ac.modo", MODO); } catch (e) {}
+    pintarModo(); pintarSelector(); renderTodo();
   }
+  // Primer cliente del modo (el último usado, si existe); si no hay ninguno, crea uno
+  function clienteDelModo(m) {
+    const u = D.ultimo && D.ultimo[m];
+    if (u && D.clientes[u] && tipoDe(D.clientes[u]) === m) return u;
+    const l = Object.values(D.clientes).filter(c => tipoDe(c) === m).sort((a, b) => (b.actualizado || "").localeCompare(a.actualizado || ""));
+    if (l.length) return l[0].id;
+    const c = clienteNuevo(null, m); D.clientes[c.id] = c; return c.id;
+  }
+  function cambiarModo(m) {
+    if (!D || m === tipoDe(C)) return;
+    const id = clienteDelModo(m), nuevo = !D.clientes[id].actualizado || D.clientes[id].creado === D.clientes[id].actualizado;
+    elegir(id); tab("cli"); if (nuevo) cambio();
+  }
+  function pintarModo() {
+    document.body.classList.toggle("modo-pj", MODO === "pj");
+    $$("#navModo a").forEach(a => { if (a.dataset.modo === MODO) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    $("#btnNuevoCli").textContent = MODO === "pj" ? "+ Nueva sociedad" : "+ Nuevo cliente";
+    document.title = (MODO === "pj" ? "Previas PJ" : "Previas de Ganancias") + " · Alejandro O. Cisneros";
+  }
+  $("#navModo").addEventListener("click", e => { const a = e.target.closest("a[data-modo]"); if (!a) return; e.preventDefault(); cambiarModo(a.dataset.modo); });
   function pintarSelector() {
     const s = $("#selCli");
-    const lista = Object.values(D.clientes).sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es"));
-    s.innerHTML = lista.map(c => `<option value="${c.id}"${c.id === D.actual ? " selected" : ""}>${esc(c.nombre || "(sin nombre)")}${c.periodo ? " · " + c.periodo : ""}</option>`).join("");
+    const lista = Object.values(D.clientes).filter(c => tipoDe(c) === MODO).sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es"));
+    const per = c => c.tipo === "pj" ? " · cierre " + mm(c.cierreMes || 12) + "/" + (c.periodo || "") : (c.periodo ? " · " + c.periodo : "");
+    s.innerHTML = lista.map(c => `<option value="${c.id}"${c.id === D.actual ? " selected" : ""}>${esc(c.nombre || "(sin nombre)")}${per(c)}</option>`).join("");
   }
 
   /* ---------------- Guardado (cifrado) ---------------- */
@@ -71,7 +101,9 @@
 
   /* ---------------- Campos simples (data-f) ---------------- */
   const DEF_TRUE = new Set(["perfil.trabajaPersonalmente", "anticiposIPC"]);
-  const DEF_VAL = { anualDato: 10, anualExtra: 2 };
+  const DEF_VAL = { anualDato: 10, anualExtra: 2, cierreMes: 12 };
+  $("#cTipoSoc").innerHTML = `<option value="">(sin indicar)</option>` + (P0.tiposSoc || []).map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
+  $("#cMesC").innerHTML = MESES.map((m, i) => `<option value="${i + 1}">${mm(i + 1)} · ${m}</option>`).join("");
   function modoBu() { const b = C.bu || {}; return b.modoAnt || ((b.anteriores || []).length && b.totalAnt == null ? "detalle" : "total"); }
   function modoArr() { const a = C.arr || {}; return a.modo || ((a.contratos || []).length ? "detalle" : "simple"); }
   function pintarCampos(raiz) {
@@ -94,7 +126,7 @@
     const el = e.target; if (!el.dataset || !el.dataset.f || !C) return;
     if (el.type === "radio" && !el.checked) return;
     set(C, el.dataset.f, leerCampo(el));
-    if (el.dataset.f === "nombre" || el.dataset.f === "periodo") pintarSelector();
+    if (el.dataset.f === "nombre" || el.dataset.f === "periodo" || el.dataset.f === "cierreMes") pintarSelector();
     if (/^perfil\.|^arr\.modo$|^bu\.modoAnt$/.test(el.dataset.f)) visibilidad();
     cambio();
   });
@@ -102,7 +134,9 @@
     const el = e.target; if (!el.dataset || !el.dataset.f || !C) return;
     if (el.type === "checkbox" || el.type === "radio" || el.tagName === "SELECT") {
       if (el.type === "radio" && !el.checked) return;
-      set(C, el.dataset.f, leerCampo(el)); if (/^perfil\.|^arr\.modo$|^bu\.modoAnt$/.test(el.dataset.f)) visibilidad(); cambio();
+      set(C, el.dataset.f, leerCampo(el)); if (/^perfil\.|^arr\.modo$|^bu\.modoAnt$/.test(el.dataset.f)) visibilidad();
+      if (el.dataset.f === "cierreMes") pintarSelector();
+      cambio();
     }
   });
   document.addEventListener("focusout", e => {
@@ -394,7 +428,17 @@
     // Anualización de gastos
     const H = R.hol, at = $("#anualTxt");
     if (at) at.innerHTML = `÷ ${H.anDato} × ${H.anDato + H.anExtra} = <b>× ${fmt(H.factor, 4)}</b>` + (C.hol && C.hol.archivo && C.hol.meses && C.hol.meses !== H.anDato ? ` · <span style="color:var(--warn)">el archivo de Holistor tiene ${C.hol.meses} meses</span>` : "");
-    const p = C.perfil || {}, pz = R.exist.pizarra;
+    const pj = esPJ(), EJ = R.ejercicio, mesC = MESES[EJ.mesCierre - 1];
+    const p = pj ? Object.assign({}, C.perfil || {}, { explotacion: true, alquileres: false, cuarta: false }) : (C.perfil || {}), pz = R.exist.pizarra;
+    $("#titDic").textContent = "Gastos de " + mesC + (pj && EJ.mesCierre !== 12 ? " (mes de cierre)" : "");
+    const ej = $("#cEjTxt"); if (ej) ej.textContent = "Ejercicio del " + mesTxt(EJ.inicio) + " al " + mesTxt(EJ.cierre) + ".";
+    const dpj = $("#donPJ"); if (dpj && pj) { const d = R.dedGen[0]; dpj.textContent = "Computable: $ " + fmt(d ? d.comp : 0) + " (tope 5 % de la ganancia neta: $ " + fmt(R.base5 * 0.05) + ")."; }
+    if (pj && R.escalaPJ) {
+      const E = R.escalaPJ;
+      ["alP0", "alP1", "alP2"].forEach((id, i) => { $("#" + id).placeholder = fmt(E.alicLey[i], E.alicLey[i] % 1 ? 1 : 0); });
+      $("#escPJtxt").textContent = "Ejercicio iniciado en " + mesTxt(EJ.inicio) + ": se aplica la escala para ejercicios iniciados desde el 01/01/" + E.anio + (E.fuera ? " (no hay una posterior cargada)" : "") + ".";
+      $("#escPJ").innerHTML = `<table class="ed"><thead><tr><th class="r">Más de $</th><th class="r">A $</th><th class="r">Pagarán $</th><th class="r">Más el %</th><th class="r">Sobre el excedente de $</th></tr></thead><tbody>${E.escala.map(t => `<tr${R.tramo && R.tramo[0] === t[0] ? ' class="flag"' : ""}><td class="v">${fmt(t[0])}</td><td class="v">${isFinite(t[1]) ? fmt(t[1]) : "en adelante"}</td><td class="v">${fmt(t[2])}</td><td class="v">${fmt(t[3], t[3] % 1 ? 1 : 0)} %</td><td class="v">${fmt(t[4])}</td></tr>`).join("")}</tbody></table>`;
+    }
     // Precios de existencias
     Object.keys(P0.granos).forEach(k => {
       const pct = C.exist && C.exist.pctNeto && C.exist.pctNeto[k] != null ? C.exist.pctNeto[k] : P0.granos[k].pctNeto;
@@ -444,13 +488,13 @@
       (C.arr && C.arr.contratos || []).length ? ["Cantidad de arrendadores", String(C.arr.contratos.length)] : "-"
     ]);
     // Bienes de uso
-    $("#buCoef").textContent = "Coeficiente IPC dic-" + String(+C.periodo - 1 || P0.periodo - 1).slice(2) + " → dic-" + String(C.periodo || P0.periodo).slice(2) + ": " + fmt(R.bu.coefAnt, 4) + (R.ipc.estimados.length ? " (con " + R.ipc.estimados.map(mesTxt).join(" y ") + " estimados al " + fmt(R.ipc.prom * 100, 2) + " % mensual, promedio de 12 meses)" : "") + ".";
+    $("#buCoef").textContent = "Coeficiente IPC " + mesTxt(EJ.cierreAnt) + " → " + mesTxt(EJ.cierre) + ": " + fmt(R.bu.coefAnt, 4) + (R.ipc.estimados.length ? " (con " + R.ipc.estimados.map(mesTxt).join(" y ") + " estimados al " + fmt(R.ipc.prom * 100, 2) + " % mensual, promedio de 12 meses)" : "") + ".";
     const TA = R.bu.totAnt;
     $("#buTotRes").innerHTML = det([
       ["Total de amortizaciones del año anterior", fmt(TA.total)],
       ["(−) Bajas", neg(TA.bajas)],
       ["Amortizaciones que siguen", fmt(TA.base), "sub"],
-      ["× Coeficiente IPC dic a dic", fmt(R.bu.coefAnt, 4)],
+      ["× Coeficiente IPC " + mesTxt(EJ.cierreAnt) + " a " + mesTxt(EJ.cierre), fmt(R.bu.coefAnt, 4)],
       ["Amortización actualizada de bienes anteriores", fmt(TA.amort), "tot"]]);
     const cbu = R.hol.renglones.filter(x => x.flag === "cbu" && x.base), vbu = R.hol.renglones.filter(x => x.flag === "vbu" && x.base);
     $("#buCbu").innerHTML = cbu.length ? `Holistor informa compras de bienes de uso por <b>$ ${fmt(cbu.reduce((a, x) => a + x.base, 0))}</b> (${cbu.map(x => esc(x.cod)).join(", ")}). Cargalas como altas con su mes. <button type="button" class="add" id="addCbu">Agregar como alta</button>` : "";
@@ -458,40 +502,58 @@
     // AXI
     const X = R.axi;
     $("#axiRes").innerHTML = X.aplica ? det([
-      ["Coeficiente del ejercicio (IPC dic a dic)", fmt(R.ipc.coefAnual, 4)], ["Patrimonio neto computable al inicio", fmt(X.pn)],
+      ["Coeficiente del ejercicio (IPC " + mesTxt(EJ.cierreAnt) + " a " + mesTxt(EJ.cierre) + ")", fmt(R.ipc.coefAnual, 4)], ["Patrimonio neto computable al inicio", fmt(X.pn)],
       ["Ajuste estático", fmt(X.estatico)], ["Ajuste dinámico: compras de bienes de uso", fmt(X.dinamicoBU)],
-      ["Ajuste dinámico: consumo / retiros (coef. medio " + fmt(X.factorRetiros, 4) + ")", fmt(X.dinamicoRetiros)],
+      ["Ajuste dinámico: " + (pj ? "retiros / dividendos" : "consumo / retiros") + " (coef. medio " + fmt(X.factorRetiros, 4) + ")", fmt(X.dinamicoRetiros)],
       ["Ajuste por inflación (positivo suma, negativo resta)", fmt(X.total), "tot"]]) : `<p class="nota">No se aplica.</p>`;
     // Deducciones
     R.dedGen.forEach(x => { const a = $(`[data-dg="${x.k}"]`), b = $(`[data-dgn="${x.k}"]`); if (a) a.textContent = fmt(x.comp); if (b) b.textContent = x.nota; });
-    $("#dgTot").textContent = fmt(R.dedGenTotal);
-    $("#dedPRes").innerHTML = det(R.dedPers.map(x => [esc(x.nombre), fmt(x.imp)]).concat([["Total deducciones personales", fmt(R.dedPersTotal), "tot"]]));
+    if (!pj) {
+      $("#dgTot").textContent = fmt(R.dedGenTotal);
+      $("#dedPRes").innerHTML = det(R.dedPers.map(x => [esc(x.nombre), fmt(x.imp)]).concat([["Total deducciones personales", fmt(R.dedPersTotal), "tot"]]));
+    }
     $("#fJub").hidden = !(p.cuarta && (C.cuarta || []).some(x => x.tipo === "jubilacion"));
     pintarLiquidacion(); pintarResumen();
   }
   function pintarLiquidacion() {
     const rows = PREVIA.cuadro(C, R, P0).map(([t, v, k]) => k === "det" ? [`<span class="cmv">${esc(t)}</span>`, `<span class="cmv">${v == null ? "" : fmt(v)}</span>`, "det"] : [k ? "<b>" + esc(t) + "</b>" : esc(t), v == null ? "" : fmt(v), k]);
     const it = rows.pop();
-    rows.push([it[0] + (R.tramo ? ` <span class="muted">(fijo $ ${fmt(R.tramo[2])} + ${R.tramo[3]} % s/ excedente de $ ${fmt(R.tramo[4])})</span>` : ""), it[1], it[2]]);
-    rows.push(["Alícuota marginal", R.alicMarginal + " %"]);
+    rows.push([it[0] + (R.tramo ? ` <span class="muted">(fijo $ ${fmt(R.tramo[2])} + ${fmt(R.tramo[3], R.tramo[3] % 1 ? 1 : 0)} % s/ excedente de $ ${fmt(R.tramo[4])})</span>` : ""), it[1], it[2]]);
+    rows.push(["Alícuota marginal", fmt(R.alicMarginal, R.alicMarginal % 1 ? 1 : 0) + " %"]);
     rows.push(["Alícuota efectiva (impuesto / ganancia sujeta)", fmtP(R.alicEfectiva)]);
     rows.push(["Impuesto / ganancia neta", fmtP(R.alicSobreGN)]);
     $("#liqDet").innerHTML = det(rows);
     $("#liqSaldo").innerHTML = det([["Impuesto determinado", fmt(R.impuesto)], ["(−) Pagos a cuenta", neg(R.pagosTotal)], [R.saldo >= 0 ? "Saldo a pagar" : "Saldo a favor", fmt(Math.abs(R.saldo)), "tot"]]);
-    const A = R.anticipos, per = +C.periodo || P0.periodo;
-    $("#liqAnt").innerHTML = det([
+    const A = R.anticipos, per = +C.periodo || P0.periodo, pj = esPJ();
+    const sig = pj ? "ejercicio " + mm(R.ejercicio.mesCierre) + "/" + (per + 1) : String(per + 1);
+    if (pj) $("#liqAnt").innerHTML = det([
+      ["Impuesto determinado − retenciones, percepciones y pagos a cuenta", fmt(A.base), "sub"],
+      [A.cantidad + " anticipos del " + fmt(A.pct) + " % (RG 5685/2025)", A.cuota ? "$ " + fmt(A.cuota) + " c/u" : "No corresponden"],
+      ["Total anticipos del " + sig, fmt(A.total), "tot"]]);
+    else $("#liqAnt").innerHTML = det([
       ["Impuesto determinado − retenciones, percepciones y pagos a cuenta", fmt(A.baseSinAct)],
       A.actualizar ? ["Actualización IPC (variación julio a diciembre " + per + ")", fmt(A.kIPC, 4)] : "-",
       ["Base de anticipos " + (per + 1), fmt(A.base), "sub"],
       [A.cantidad + " anticipos del " + A.pct + " %", A.cuota ? "$ " + fmt(A.cuota) + " c/u" : "No corresponden (base ≤ $ " + fmt(P0.anticipos.minimo, 0) + ")"],
       ["Total anticipos " + (per + 1), fmt(A.total), "tot"]]);
     const cmp = R.comparativo;
-    $("#liqComp").innerHTML = `<table class="ed"><thead><tr><th>Concepto</th><th class="r">${per - 1}</th><th class="r">${per} (previa)</th><th class="r">Diferencia</th><th class="r">Var. %</th></tr></thead><tbody>${cmp.map(f => `<tr${f.sub ? ' class="muted"' : ""}><td>${f.sub ? "&nbsp;&nbsp;&nbsp;" + f.nombre.trim() : f.nombre}</td><td class="v">${f.ant ? fmt(f.ant) : "—"}</td><td class="v">${fmt(f.act)}</td><td class="v">${f.ant ? fmt(f.dif) : "—"}</td><td class="v">${f.pct == null ? "—" : fmt(f.pct * 100, 1) + " %"}</td></tr>`).join("")}
+    $("#liqComp").innerHTML = `<table class="ed"><thead><tr><th>Concepto</th><th class="r">${pj ? "Cierre " + mm(R.ejercicio.mesCierre) + "/" + (per - 1) : per - 1}</th><th class="r">${pj ? "Cierre " + mm(R.ejercicio.mesCierre) + "/" + per : per} (previa)</th><th class="r">Diferencia</th><th class="r">Var. %</th></tr></thead><tbody>${cmp.map(f => `<tr${f.sub ? ' class="muted"' : ""}><td>${f.sub ? "&nbsp;&nbsp;&nbsp;" + f.nombre.trim() : f.nombre}</td><td class="v">${f.ant ? fmt(f.ant) : "—"}</td><td class="v">${fmt(f.act)}</td><td class="v">${f.ant ? fmt(f.dif) : "—"}</td><td class="v">${f.pct == null ? "—" : fmt(f.pct * 100, 1) + " %"}</td></tr>`).join("")}
       <tr><td>Alícuota efectiva</td><td class="v">${R.alicEfectivaAnt == null ? "—" : fmtP(R.alicEfectivaAnt)}</td><td class="v">${fmtP(R.alicEfectiva)}</td><td></td><td></td></tr></tbody></table>`;
   }
   function pintarResumen() {
     const s = R.saldo, avisos = R.controles.map(x => `<li>${esc(x)}</li>`).concat(R.avisos.map(x => `<li class="info">${esc(x)}</li>`));
-    if ((+C.periodo || P0.periodo) !== P0.periodo) avisos.unshift(`<li>Los parámetros cargados son del período ${P0.periodo}.</li>`);
+    const pj = esPJ(), EJ = R.ejercicio;
+    if (!pj && (+C.periodo || P0.periodo) !== P0.periodo) avisos.unshift(`<li>Los parámetros cargados son del período ${P0.periodo}.</li>`);
+    if (pj) {
+      $("#res").innerHTML = `<h3>${esc(C.nombre || "")}${C.tipoSoc ? " " + esc(C.tipoSoc) : ""} · cierre ${mm(EJ.mesCierre)}/${esc(C.periodo || "")}</h3>
+      <div class="big"><span class="k">Impuesto determinado</span><span class="v">$ ${fmt(R.impuesto, 0)}</span></div>
+      <div class="big saldo ${s < 0 ? "favor" : ""}"><span class="k">${s >= 0 ? "Saldo a pagar" : "Saldo a favor"}</span><span class="v">$ ${fmt(Math.abs(s), 0)}</span></div>
+      ${det([["Resultado del ejercicio", fmt(R.tercera, 0)], R.quebrantos ? ["Quebrantos", fmt(-R.quebrantos, 0)] : "-", R.dedGenTotal ? ["Donaciones", fmt(-R.dedGenTotal, 0)] : "-",
+        ["Ganancia sujeta", fmt(R.gsi, 0), "sub"], ["Alícuota marginal", fmt(R.alicMarginal, R.alicMarginal % 1 ? 1 : 0) + " %"], ["Alícuota efectiva", fmtP(R.alicEfectiva, 1)],
+        ["Pagos a cuenta", fmt(R.pagosTotal, 0)], ["Anticipos (" + R.anticipos.cantidad + " c/u)", fmt(R.anticipos.cuota, 0)]])}
+      ${avisos.length ? `<ul class="avisos">${avisos.join("")}</ul>` : ""}`;
+      return;
+    }
     $("#res").innerHTML = `<h3>${esc(C.nombre || "")} · previa ${esc(C.periodo || "")}</h3>
       <div class="big"><span class="k">Impuesto determinado</span><span class="v">$ ${fmt(R.impuesto, 0)}</span></div>
       <div class="big saldo ${s < 0 ? "favor" : ""}"><span class="k">${s >= 0 ? "Saldo a pagar" : "Saldo a favor"}</span><span class="v">$ ${fmt(Math.abs(s), 0)}</span></div>
@@ -504,9 +566,12 @@
   /* ---------------- Visibilidad según perfil ---------------- */
   function visibilidad() {
     if (!C) return;
-    const p = C.perfil || {}, ex = !!p.explotacion, agro = ex && p.tipo === "agro";
+    const pj = esPJ();
+    document.body.classList.toggle("modo-pj", pj);
+    const p = pj ? Object.assign({}, C.perfil || {}, { explotacion: true, alquileres: false, cuarta: false }) : (C.perfil || {}), ex = !!p.explotacion, agro = ex && p.tipo === "agro";
     $("#perfExpl").hidden = !ex; $("#perfAgro").hidden = p.tipo !== "agro";
-    const vis = { cli: true, ing: ex, exi: ex && (p.tipo === "agro" || p.tipo === "comercial"), arr: agro && !!p.agricola, bu: ex, axi: ex, otr: !!(p.alquileres || p.cuarta), ded: true, liq: true };
+    $("#perfExpl").style.paddingLeft = pj ? "0" : "26px";
+    const vis = { cli: true, ing: ex, exi: ex && (p.tipo === "agro" || p.tipo === "comercial"), arr: agro && !!p.agricola, bu: ex, axi: ex, otr: !pj && !!(p.alquileres || p.cuarta), ded: true, liq: true };
     $$("#tabs button").forEach(b => { b.hidden = !vis[b.dataset.tab]; });
     $("#pxPrecios").hidden = $("#pxGranos").hidden = $("#pxSem").hidden = !(agro && p.agricola);
     $("#pxHac").hidden = !(agro && p.ganadera);
@@ -563,7 +628,7 @@
       });
       const nombreAnt = C.hol && C.hol.empresa;
       C.hol = Object.assign(h, { archivo: file.name, importado: new Date().toISOString(), renglones: h.renglones.concat(manuales) });
-      if (!C.nombre || C.nombre === "Cliente nuevo") { C.nombre = h.empresa; $("#cNom").value = h.empresa; pintarSelector(); }
+      if (esNuevo(C.nombre)) { C.nombre = h.empresa; $("#cNom").value = h.empresa; pintarSelector(); }
       const okIng = Math.abs(h.renglones.filter(r => r.sec === "ing").reduce((a, r) => a + r.orig, 0) - (h.totIng || 0)) <= 1;
       const okEgr = Math.abs(h.renglones.filter(r => r.sec === "egr").reduce((a, r) => a + r.orig, 0) - (h.totEgr || 0)) <= 1;
       tIng.render(); tEgr.render(); holInfo(); cambio();
@@ -639,9 +704,9 @@
       else igual++;
     });
     if (entrante.config && entrante.config.ghToken && !D.config.ghToken) D.config.ghToken = entrante.config.ghToken;
-    if (!D.actual || !D.clientes[D.actual]) D.actual = Object.keys(D.clientes)[0] || null;
-    C = D.actual ? D.clientes[D.actual] : null;
-    pintarSelector(); renderTodo(); guardarYa();
+    if (!D.actual || !D.clientes[D.actual]) D.actual = clienteDelModo(MODO);
+    C = D.clientes[D.actual]; MODO = tipoDe(C);
+    pintarModo(); pintarSelector(); renderTodo(); guardarYa();
     return `${nuevos} clientes nuevos, ${act} actualizados, ${igual} sin cambios (se queda la versión más reciente de cada uno).`;
   }
   function descargar(nombre, texto) {
@@ -652,7 +717,7 @@
 
   /* ---------------- Barra y menú ---------------- */
   $("#selCli").addEventListener("change", e => elegir(e.target.value));
-  $("#btnNuevoCli").addEventListener("click", () => { const c = clienteNuevo(); D.clientes[c.id] = c; elegir(c.id); tab("cli"); $("#cNom").select(); cambio(); });
+  $("#btnNuevoCli").addEventListener("click", () => { const c = clienteNuevo(null, MODO); D.clientes[c.id] = c; elegir(c.id); tab("cli"); $("#cNom").select(); cambio(); });
   $("#btnMenu").addEventListener("click", e => { e.stopPropagation(); const m = $("#menu"); m.hidden = !m.hidden; $("#btnMenu").setAttribute("aria-expanded", String(!m.hidden)); });
   document.addEventListener("click", e => { if (!e.target.closest(".menu")) { $("#menu").hidden = true; $("#btnMenu").setAttribute("aria-expanded", "false"); } });
   $("#menu").addEventListener("click", async e => {
@@ -680,8 +745,7 @@
       const r = await dialogo("Eliminar cliente", `<p>¿Eliminar <b>${esc(C.nombre)}</b> (${esc(C.periodo)}) de este equipo?</p><p class="nota">Si ya estaba subido a GitHub o en un respaldo, ahí sigue hasta que vuelvas a subir.</p>`, "Eliminar");
       if (!r) return;
       delete D.clientes[C.id];
-      if (!Object.keys(D.clientes).length) { const c = clienteNuevo(); D.clientes[c.id] = c; }
-      elegir(Object.keys(D.clientes)[0]); cambio();
+      elegir(clienteDelModo(MODO)); cambio();
     },
     async token() {
       const r = await dialogo("Token de GitHub", `<p class="nota">Opcional: con un token (fine-grained, solo el repositorio <b>alejandro-cisneros</b>, permiso Contents: lectura y escritura) podés subir la copia cifrada desde esta pantalla. Queda guardado dentro de los datos cifrados.</p><div class="field"><label>Token</label><input type="password" name="t" autocomplete="off" placeholder="${D.config.ghToken ? "(hay uno cargado)" : "github_pat_…"}"></div><label class="check"><input type="checkbox" name="b"> <span>Borrar el token cargado</span></label>`, "Guardar");
@@ -740,10 +804,13 @@
   function abrirDatos(d) {
     D = d || datosVacios(); D.clientes = D.clientes || {}; D.config = D.config || {};
     if (!Object.keys(D.clientes).length) { const c = clienteNuevo(); D.clientes[c.id] = c; }
-    if (!D.actual || !D.clientes[D.actual]) D.actual = Object.keys(D.clientes)[0];
+    let m = location.hash === "#pj" ? "pj" : location.hash === "#ph" ? "ph" : null;
+    if (!m) { try { m = sessionStorage.getItem("ac.modo"); } catch (e) {} }
+    MODO = m === "pj" ? "pj" : "ph";
+    if (!D.actual || !D.clientes[D.actual] || tipoDe(D.clientes[D.actual]) !== MODO) D.actual = clienteDelModo(MODO);
     $("#lock").hidden = true; $("#lkPass").value = $("#lkRep").value = "";
     C = D.clientes[D.actual];
-    pintarSelector(); renderTodo();
+    pintarModo(); pintarSelector(); renderTodo();
     let t = "cli"; try { t = sessionStorage.getItem("ac.tab") || "cli"; } catch (e) {}
     tab(t); visibilidad();
     estado("Datos abiertos (cifrados en este equipo)");
